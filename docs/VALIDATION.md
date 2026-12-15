@@ -1,0 +1,112 @@
+# Validation
+
+marscrater 0.1.0, written by `scripts/make_validation.py` on 2026-12-15. Do not edit by hand.
+
+## 1. Crater retention ages (chronology, production function, Poisson ages)
+
+Reference: the 22 ages of Morgan et al. (2025) Table 1, recomputed from their counts, diameter ranges and areas (Hartmann & Daubar 2016 production function, Michael 2013 chronology, Michael et al. 2016 Poisson ages). Largest relative difference: 3.7 % (published ages are rounded to two figures).
+
+| Region | Landform | Population | D range (m) | n | Published (Ma) | This code (Ma) | Ratio |
+|---|---|---|---|---|---|---|---|
+| Ismenius Lacus | CCF | fresh | 50-105 | 14 | 3.3 ± 0.9 | 3.32 +0.94 −0.79 | 1.006 |
+| Ismenius Lacus | CCF | fresh | 140-280 | 6 | 33 ± 12 | 33.3 +15 −11 | 1.009 |
+| Ismenius Lacus | CCF | fresh+partial | 100-130 | 10 | 30 ± 9 | 30.5 +10 −8.4 | 1.018 |
+| Ismenius Lacus | CCF | fresh+partial | 130-240 | 21 | 88 ± 19 | 88.6 +20 −18 | 1.007 |
+| Ismenius Lacus | CCF | all | 120-230 | 62 | 194 ± 24 | 197 +26 −24 | 1.013 |
+| Ismenius Lacus | LDA | fresh | 50-150 | 104 | 2.9 ± 0.28 | 2.93 +0.3 −0.28 | 1.011 |
+| Ismenius Lacus | LDA | fresh | 200-480 | 10 | 21.5 ± 6.55 | 21.6 +7.3 −6 | 1.006 |
+| Ismenius Lacus | LDA | fresh+partial | 70-130 | 267 | 23.1 ± 1.4 | 23.3 +1.5 −1.4 | 1.007 |
+| Ismenius Lacus | LDA | fresh+partial | 150-480 | 63 | 48 ± 6 | 48.8 +6.4 −5.9 | 1.017 |
+| Ismenius Lacus | LDA | all | 150-750 | 293 | 220 ± 13 | 222 +13 −13 | 1.009 |
+| Ismenius Lacus | LVF | fresh | 50-90 | 33 | 2.58 ± 0.45 | 2.65 +0.48 −0.43 | 1.025 |
+| Ismenius Lacus | LVF | fresh | 105-300 | 39 | 23.7 ± 3.8 | 24.2 +4 −3.6 | 1.021 |
+| Ismenius Lacus | LVF | fresh+partial | 100-500 | 147 | 75 ± 6 | 75.5 +6.4 −6 | 1.007 |
+| Ismenius Lacus | LVF | all | 100-500 | 461 | 235 ± 11 | 236 +11 −11 | 1.005 |
+| Utopia Planitia | CCF | all | 124-350 | 16 | 205 ± 50 | 206 +55 −46 | 1.005 |
+| Arcadia Planitia | LDA | fresh | 85-160 | 6 | 4.6 ± 2 | 4.65 +2 −1.6 | 1.011 |
+| Arcadia Planitia | LDA | fresh+partial | 60-150 | 58 | 13 ± 2 | 13.5 +1.8 −1.7 | 1.036 |
+| Arcadia Planitia | LDA | fresh+partial | 200-590 | 15 | 142 ± 36 | 143 +39 −33 | 1.008 |
+| Arcadia Planitia | LDA | all | 70-120 | 123 | 52 ± 5 | 52.3 +4.8 −4.6 | 1.007 |
+| Arcadia Planitia | LDA | all | 150-570 | 76 | 266 ± 30 | 269 +32 −30 | 1.011 |
+| Arcadia Planitia | Plains | all | 80-120 | 36 | 29 ± 5 | 30.1 +5.2 −4.7 | 1.037 |
+| Arcadia Planitia | Plains | all | 400-700 | 7 | 1020 ± 365 | 1.03e+03 +4.1e+02 −3.3e+02 | 1.006 |
+
+Second reference, another code: craterstats 3.7.1: largest relative difference over D = 12 m to 50 km: cumulative 2.2e-15, differential 0.0e+00; N(1) over 0-4 Ga 0.0e+00.
+
+## 2. Crater size-frequency distributions
+
+Cumulative, differential (binning-bias corrected) and R-plot presentations in pseudo-log bins match craterstats' `Cratercount.getplotdata` to 1e-6 (`tests/test_csfd.py`); craters drawn from the production function give back its differential density (pulls of mean < 0.5, width < 1.6).
+
+## 3. Synthetic craters and shading
+
+Topographic diffusion reproduces the exact solution for a Gaussian to 1e-9; shading of a tilted plane equals cos(i − α)/cos(i); a cast shadow in a pit of depth h is h·tan(i) long to two pixels (`tests/test_morphology.py`, `tests/test_render.py`).
+
+## 4. Detector on synthetic brain coral terrain
+
+Three 1 km scenes, ten craters each (30–250 m, fresh to heavily degraded), on labyrinthine ridges 2 m high with albedo and pixel noise:
+
+| Craters | n | Precision at score 0.6 | Recall at 0.6 | Median diameter error |
+|---|---|---|---|---|
+| D ≥ 50 m | 24 | 1.00 | 0.92 | 1 % |
+| D ≥ 80 m | 18 | 1.00 | 1.00 | 1 % |
+
+## 5. Detector on real images: CTX crater catalogue (Francis et al. 2020)
+
+Twelve 25 × 25 km tiles of the CTX mosaic at 12.5 m/pixel, every crater marked by six annotators (clustered), four tiles also by an expert. Stage 1: template detector. Stage 2: gradient-boosted classifier on `marscrater.features`.
+
+Scored craters: D ≥ 100 m. Every number below comes from a tile the classifier did not see (leave one tile out over 12 tiles).
+
+| Reference | Craters | Stage 1 only, best F1 | Stage 2, best F1 | Precision / recall at p ≥ 0.5 |
+|---|---|---|---|---|
+| clustered | 3398 | 0.40 | 0.55 | 0.79 / 0.41 |
+| expert | 786 | 0.60 | 0.73 | 0.80 / 0.67 |
+
+Calibration (clustered marks): fraction of candidates that are marked craters, by predicted probability.
+
+| p | n | Marked craters |
+|---|---|---|
+| 0.0-0.2 | 11527 | 0.03 |
+| 0.2-0.4 | 472 | 0.26 |
+| 0.4-0.6 | 313 | 0.42 |
+| 0.6-0.8 | 360 | 0.59 |
+| 0.8-1.0 | 1234 | 0.90 |
+
+Counts and model ages, 200 m to 1 km, per tile (human: clustered marks; automatic: the sum of probabilities, i.e. the expected number of craters):
+
+| Tile | Human n | Automatic Σp | Human age (Ma) | Automatic age (Ma) |
+|---|---|---|---|---|
+| MC11E-A | 187 | 42.0 | 2136 (1984–2295) | 486 (415–564) |
+| MC11E-B | 111 | 95.8 | 1271 (1154–1395) | 1100 (992–1216) |
+| MC11E-C | 81 | 31.7 | 929 (830–1036) | 372 (311–441) |
+| MC11E-D | 32 | 17.0 | 372 (311–441) | 201 (157–253) |
+| MC11E-E | 71 | 33.2 | 816 (723–916) | 383 (321–453) |
+| MC11E-F | 126 | 49.9 | 1442 (1317–1573) | 577 (499–661) |
+| MC11E-G | 36 | 28.5 | 417 (352–490) | 326 (269–391) |
+| MC11E-H | 49 | 9.2 | 565 (489–649) | 110 (78–149) |
+| MC11E-I | 91 | 38.6 | 1043 (938–1156) | 451 (384–527) |
+| MC11E-J | 37 | 43.3 | 429 (363–502) | 497 (426–576) |
+| MC11E-K | 34 | 16.9 | 395 (331–465) | 201 (157–253) |
+| MC11E-L | 93 | 47.8 | 1066 (960–1180) | 554 (478–637) |
+
+## 6. Detections and depth on brain coral terrain: HiRISE DTMs
+
+Each detection on the orthoimage is measured in the stereo DTM of the same scene. A bowl is rim-to-floor d/D ≥ 0.03; random circles of the same sizes give the chance level, which is high on brain coral terrain because its cells are closed depressions of crater size. Photoclinometric d/D uses I/F and a sky-light fraction of 0.2 fitted on PSP_001410_2210 (so that scene is not an independent test of the depth scale; ESP_016287_2205 is).
+
+| Observation | Sun (inc., az.) | Detections ≥ 0.7: bowl in DTM | Random circles: bowl | 50–100 m ≥ 0.6: bowl | d/D image vs DTM (n, r, median ratio) | Grade agreement |
+|---|---|---|---|---|---|---|
+| ESP_016287_2205_RED | 43°, 247° | 0.852 (n=61) | 0.122 | 0.687 (chance 0.073) | 80, 0.604, 0.639 | 0.938 |
+| PSP_001410_2210_RED | 49°, 257° | 0.96 (n=846) | 0.127 | 0.855 (chance 0.058) | 317, 0.58, 0.921 | 0.959 |
+
+## 7. Degradation (image-based d/D) on synthetic craters
+
+| Case | n | Median |image d/D ÷ true − 1| | Pearson r |
+|---|---|---|---|
+| isolated, known haze | 16 | 1 % | 1.00 |
+| brain-coral texture, albedo and pixel noise | 16 | 2 % | 1.00 |
+
+## Not validated
+
+- The grade boundaries (fresh ≥ 75 % and heavy < 50 % of the fresh 1:5 depth) follow the wording of Morgan et al. (2025) but have not been compared with their hand grades (not public).
+- No automatic count has been compared with a hand count on HiRISE images of brain coral terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain.
+- Model ages from automatic counts have not been checked against a published age of the same area.
+- Image-based d/D is checked on two DTM scenes only, nearly all of whose craters are heavily degraded; fresh craters are too few there to test the fresh grade.
