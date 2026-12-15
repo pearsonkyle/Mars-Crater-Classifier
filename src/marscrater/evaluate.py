@@ -33,8 +33,13 @@ def match(
     pixel_m: float,
     max_offset: float = 0.5,
     max_ratio: float = 1.5,
+    one_to_one: bool = True,
 ) -> NDArray[np.int64]:
-    """For each detection the index of its matched reference crater, or -1."""
+    """For each detection the index of its matched reference crater, or -1.
+
+    With ``one_to_one=False`` every detection gets its closest compatible crater, shared or not
+    (labels for training on overlapping candidates).
+    """
     out = np.full(len(det), -1, dtype=np.int64)
     if len(det) == 0 or len(ref) == 0:
         return out
@@ -49,7 +54,7 @@ def match(
             cand = np.flatnonzero(ok)
             j = cand[np.argmin(dist[cand] / r_rad[cand] + ratio[cand])]
             out[i] = j
-            taken[j] = True
+            taken[j] = one_to_one
     return out
 
 

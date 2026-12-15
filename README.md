@@ -37,9 +37,9 @@ from marscrater.detect import detect_craters
 from marscrater.render import Sun
 from marscrater.chronology import poisson_age
 
-sun = Sun(incidence_deg=49.3, azimuth_deg=257.3)      # from the RDR label, see CLAUDE.md
+sun = Sun(incidence_deg=49.3, azimuth_deg=257.3)  # from the RDR label, see CLAUDE.md
 dets = detect_craters(image, pixel_m=1.0, sun=sun, d_min_m=20, d_max_m=1000)
-print(poisson_age(n=104, d_min_m=50, d_max_m=150, area_km2=3665))   # 2.9 Ma, Table 1
+print(poisson_age(n=104, d_min_m=50, d_max_m=150, area_km2=3665))  # 2.9 Ma, Table 1
 ```
 
 ## Data

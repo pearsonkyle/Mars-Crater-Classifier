@@ -174,12 +174,14 @@ def _local_maxima(score: FloatArray, threshold: float, half: int) -> tuple[Float
     return rows, cols
 
 
-def non_max_suppression(dets: list[Detection], overlap: float = 0.5) -> list[Detection]:
+def non_max_suppression(
+    dets: list[Detection], overlap: float = 0.5, max_ratio: float = 2.0
+) -> list[Detection]:
     """Keep the best-scoring detection among those of similar size with nearby centres.
 
     Two detections clash when their centres are closer than ``overlap`` times the larger radius
-    and their diameters differ by less than a factor of 2 (a small crater inside a large one is
-    kept).
+    and their diameters differ by less than a factor ``max_ratio`` (a small crater inside a
+    large one is kept).
     """
     if not dets:
         return []
@@ -194,7 +196,7 @@ def non_max_suppression(dets: list[Detection], overlap: float = 0.5) -> list[Det
             continue
         keep[i] = True
         big = np.maximum(diam, diam[i])
-        clash = (big / np.minimum(diam, diam[i]) < 2) & (
+        clash = (big / np.minimum(diam, diam[i]) < max_ratio) & (
             np.hypot(rows - rows[i], cols - cols[i]) < overlap * big / 2
         )
         suppressed |= clash
@@ -285,6 +287,7 @@ def detect_craters(
     refine: bool = True,
     snr_min: float = 5.0,
     noise: float | None = None,
+    nms_ratio: float = 2.0,
 ) -> list[Detection]:
     """Detect craters between ``d_min_m`` and ``d_max_m`` in an image of ``pixel_m`` resolution.
 
@@ -293,6 +296,8 @@ def detect_craters(
     A candidate must also stand ``snr_min`` times above the pixel noise (``noise``, estimated
     from the image when not given): correlation alone is blind to contrast, so pure noise can
     correlate well with a small template.
+    ``nms_ratio`` is the size ratio below which overlapping detections compete; a value near 1
+    keeps one candidate per scale at a place, for a second stage to choose between.
     """
     if pixel_m <= 0 or not 0 < d_min_m < d_max_m:
         raise ValueError("need pixel_m > 0 and 0 < d_min_m < d_max_m")
@@ -345,9 +350,11 @@ def detect_craters(
                         )
                     )
         level += 1
-    found = non_max_suppression(found)
+    found = non_max_suppression(found, max_ratio=nms_ratio)
     if refine:
-        found = non_max_suppression([refine_detection(img, pixel_m, sun, d) for d in found])
+        found = non_max_suppression(
+            [refine_detection(img, pixel_m, sun, d) for d in found], max_ratio=nms_ratio
+        )
     return [d for d in found if d_min_m <= d.diameter_m <= d_max_m and d.score > threshold]
 
 

@@ -30,7 +30,13 @@ import numpy as np
 from PIL import Image
 
 from marscrater.chronology import poisson_age
-from marscrater.detect import _ncc_window, crater_template, detect_craters
+from marscrater.detect import (
+    Detection,
+    _ncc_window,
+    crater_template,
+    detect_craters,
+    non_max_suppression,
+)
 from marscrater.evaluate import Circles, match, pr_curve
 from marscrater.features import candidate_features, feature_names
 from marscrater.render import Sun
@@ -87,7 +93,15 @@ def tile_candidates(args: tuple[Path, str]) -> str:
     az = azimuth_from_annotations(img, ref)
     sun = Sun(INCIDENCE, az)
     dets = detect_craters(
-        img, PIXEL_M, sun, d_min_m=70, d_max_m=3000, threshold=0.2, valid=valid, snr_min=3.0
+        img,
+        PIXEL_M,
+        sun,
+        d_min_m=70,
+        d_max_m=3000,
+        threshold=0.2,
+        valid=valid,
+        snr_min=3.0,
+        nms_ratio=1.2,
     )
     feats = np.array([candidate_features(img, PIXEL_M, sun, d) for d in dets])
     det = Circles(
@@ -96,7 +110,7 @@ def tile_candidates(args: tuple[Path, str]) -> str:
         np.array([d.diameter_m for d in dets]),
         np.array([d.score for d in dets]),
     )
-    m = match(det, ref, PIXEL_M)
+    m = match(det, ref, PIXEL_M, one_to_one=False)
     out = {
         "row": det.row,
         "col": det.col,
@@ -109,7 +123,7 @@ def tile_candidates(args: tuple[Path, str]) -> str:
     }
     expert = catalogue / "data" / "annotations" / "expert" / f"{name}.xml"
     if expert.exists():
-        out["match_expert"] = match(det, read_boxes(expert), PIXEL_M)
+        out["match_expert"] = match(det, read_boxes(expert), PIXEL_M, one_to_one=False)
     CACHE.mkdir(parents=True, exist_ok=True)
     np.savez(CACHE / f"{name}.npz", **out)
     return f"{name}: azimuth {az:.0f}, {len(dets)} candidates"
@@ -160,23 +174,33 @@ def cmd_train(args: argparse.Namespace) -> None:
     n_ref = {"clustered": 0, "expert": 0}
     for t in tiles:
         z = data[t]
-        d = z["diameter_m"]
+        # Candidates overlap across scales; keep the most probable of each overlapping group.
+        dets = [
+            Detection(float(r), float(c), float(dm), float(p), 0.0)
+            for r, c, dm, p in zip(z["row"], z["col"], z["diameter_m"], prob[t], strict=True)
+        ]
+        kept = non_max_suppression(dets)
+        key = {(d.row, d.col, d.diameter_m): i for i, d in enumerate(dets)}
+        idx = np.array([key[(d.row, d.col, d.diameter_m)] for d in kept], dtype=int)
+        cand = Circles(z["row"][idx], z["col"][idx], z["diameter_m"][idx], prob[t][idx])
+        p_kept = prob[t][idx]
+        d = cand.diameter_m
         row = {"sun_azimuth_deg": float(z["sun_azimuth_deg"]), "candidates": int(d.size)}
         for kind in ("clustered", "expert"):
             path = args.catalogue / "data" / "annotations" / kind / f"{t}.xml"
             if not path.exists():
                 continue
             ref = read_boxes(path)
-            m = z[f"match_{kind}"]
+            m = match(cand, ref, PIXEL_M)
             ref_big = ref.diameter_m >= d_eval
             hit = m >= 0
             hit_big = hit & np.isin(m, np.flatnonzero(ref_big))
             counted = hit_big | ((~hit) & (d >= d_eval))
-            pooled[kind]["p"] += list(prob[t][counted])
-            pooled[kind]["s"] += list(z["score"][counted])
+            pooled[kind]["p"] += list(p_kept[counted])
+            pooled[kind]["s"] += list(z["score"][idx][counted])
             pooled[kind]["m"] += list(hit_big[counted])
             n_ref[kind] += int(ref_big.sum())
-            curve = pr_curve(prob[t][counted], hit_big[counted], int(ref_big.sum()))
+            curve = pr_curve(p_kept[counted], hit_big[counted], int(ref_big.sum()))
             thr, f1 = curve.f1_best()
             p5, r5 = curve.at(0.5)
             row[kind] = {
@@ -190,8 +214,8 @@ def cmd_train(args: argparse.Namespace) -> None:
                 area = float(z["area_km2"])
                 for lo, hi in ((200.0, 1000.0),):
                     n_h = int(np.sum((ref.diameter_m >= lo) & (ref.diameter_m < hi)))
-                    n_a = _counts(d, prob[t] >= 0.5, lo, hi)
-                    n_e = _counts(d, prob[t], lo, hi)
+                    n_a = _counts(d, p_kept >= 0.5, lo, hi)
+                    n_e = _counts(d, p_kept, lo, hi)
                     row["count_200_1000m"] = {
                         "human": n_h,
                         "auto_p>=0.5": int(n_a),
