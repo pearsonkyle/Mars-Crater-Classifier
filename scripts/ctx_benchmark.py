@@ -66,6 +66,7 @@ def read_tile(path: Path) -> tuple[np.ndarray, np.ndarray]:
 def azimuth_from_annotations(img: np.ndarray, ref: Circles, step: float = 15.0) -> float:
     """Sun azimuth whose fresh template correlates best, on average, with the marked craters."""
     keep = (ref.diameter_m >= 150) & (ref.diameter_m <= 1500)
+    keep &= ref.diameter_m >= np.sort(ref.diameter_m[keep])[-min(80, int(keep.sum()))]  # 80 largest
     best, best_val = 0.0, -np.inf
     for az in np.arange(0.0, 360.0, step):
         sun = Sun(INCIDENCE, float(az))
@@ -118,8 +119,10 @@ def cmd_candidates(args: argparse.Namespace) -> None:
     tiles = sorted(p.stem for p in (args.catalogue / "data" / "tifs").glob("*.tif"))
     if not tiles:
         sys.exit("no tiles found: clone the catalogue first (see the module docstring)")
+    todo = [t for t in tiles if args.redo or not (CACHE / f"{t}.npz").exists()]
+    print(f"{len(tiles) - len(todo)} tiles cached, {len(todo)} to run", flush=True)
     with ProcessPoolExecutor(args.workers) as pool:
-        for msg in pool.map(tile_candidates, [(args.catalogue, t) for t in tiles]):
+        for msg in pool.map(tile_candidates, [(args.catalogue, t) for t in todo]):
             print(msg, flush=True)
 
 
@@ -264,6 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("candidates", help="stage 1 on every tile, with features and matches")
     a.add_argument("catalogue", type=Path)
     a.add_argument("--workers", type=int, default=4)
+    a.add_argument("--redo", action="store_true", help="run tiles already cached again")
     b = sub.add_parser("train", help="stage 2, leave one tile out")
     b.add_argument("catalogue", type=Path)
     b.add_argument("--out", type=Path, default=Path("docs/validation/ctx"))

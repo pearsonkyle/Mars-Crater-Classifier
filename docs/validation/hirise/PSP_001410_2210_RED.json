@@ -27,21 +27,26 @@
  "precision_by_diameter": {
   "20-50 m": {
    "n": 2687,
-   "dtm_bowl_fraction": 0.899
+   "dtm_bowl_fraction": 0.899,
+   "chance_bowl_fraction": 0.131
   },
   "50-100 m": {
    "n": 55,
-   "dtm_bowl_fraction": 0.855
+   "dtm_bowl_fraction": 0.855,
+   "chance_bowl_fraction": 0.058
   },
   "100-200 m": {
    "n": 24,
-   "dtm_bowl_fraction": 0.583
+   "dtm_bowl_fraction": 0.583,
+   "chance_bowl_fraction": 0.093
   },
   "200-1000 m": {
    "n": 10,
-   "dtm_bowl_fraction": 0.4
+   "dtm_bowl_fraction": 0.4,
+   "chance_bowl_fraction": 0.109
   }
  },
+ "chance_bowl_fraction": 0.127,
  "depth_ratio": {
   "n": 317,
   "pearson_r": 0.58,
