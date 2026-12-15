@@ -40,6 +40,7 @@ class Detection:
     diameter_m: float
     score: float  # normalised cross-correlation, the detection confidence
     template_degradation: float  # kappa*t/D^2 of the best template
+    snr: float = float("nan")  # template amplitude over pixel noise at the detection scale
 
 
 def quantize_radius(radius_px: float) -> float:
@@ -76,6 +77,37 @@ def _template(radius_px: float, sun: Sun, kappa_t_over_d2: float) -> FloatArray:
     return t / np.sqrt((t**2).sum())
 
 
+def upsample(image: FloatArray, n: int) -> FloatArray:
+    """Bilinear upsampling by an integer factor; output pixel j sits at (j + 0.5) / n - 0.5."""
+    img = np.asarray(image, dtype=float)
+    if n == 1:
+        return img
+
+    def axis_weights(size: int) -> tuple[NDArray[np.int64], NDArray[np.int64], FloatArray]:
+        pos = np.clip((np.arange(size * n) + 0.5) / n - 0.5, 0, size - 1)
+        lo = (
+            np.minimum(np.floor(pos).astype(int), size - 2) if size > 1 else np.zeros_like(pos, int)
+        )
+        return lo, np.minimum(lo + 1, size - 1), pos - lo
+
+    r0, r1, fr = axis_weights(img.shape[0])
+    c0, c1, fc = axis_weights(img.shape[1])
+    rows = img[r0] * (1 - fr)[:, None] + img[r1] * fr[:, None]
+    return rows[:, c0] * (1 - fc) + rows[:, c1] * fc
+
+
+def resample(image: FloatArray, factor: float) -> FloatArray:
+    """Block-mean by ``factor`` >= 1, or bilinear upsampling by 1 / ``factor`` when below 1."""
+    if factor >= 1:
+        return downsample(image, int(round(factor)))
+    return upsample(image, int(round(1 / factor)))
+
+
+def scale_factor(radius_px: float, target_px: float) -> float:
+    """Power of two (possibly below 1) that brings ``radius_px`` into [target, 2 target)."""
+    return float(2.0 ** np.floor(np.log2(radius_px / target_px)))
+
+
 def downsample(image: FloatArray, factor: int) -> FloatArray:
     """Block mean by an integer factor (trailing rows and columns dropped)."""
     if factor == 1:
@@ -92,10 +124,25 @@ def _box_sum(a: FloatArray, half: int) -> FloatArray:
     return c[w:, w:] - c[:-w, w:] - c[w:, :-w] + c[:-w, :-w]
 
 
+def noise_sigma(image: FloatArray) -> float:
+    """Robust pixel noise from horizontal differences (MAD); terrain texture adds to it."""
+    diff = np.diff(np.asarray(image, dtype=float), axis=1).ravel()
+    return float(1.4826 * np.median(np.abs(diff - np.median(diff))) / np.sqrt(2.0))
+
+
 def ncc_map(image: FloatArray, template: FloatArray) -> FloatArray:
     """Normalised cross-correlation of a zero-mean, unit-norm odd-sized template, 'same' size.
 
     Positions whose window crosses the image edge are set to 0.
+    """
+    return correlate(image, template)[0]
+
+
+def correlate(image: FloatArray, template: FloatArray) -> tuple[FloatArray, FloatArray]:
+    """NCC and template amplitude (the projection of the image on the unit-norm template).
+
+    For white noise of standard deviation sigma the amplitude has standard deviation sigma, so
+    amplitude / sigma is the detection's signal-to-noise ratio.
     """
     th = template.shape[0] // 2
     ny, nx = image.shape
@@ -109,9 +156,10 @@ def ncc_map(image: FloatArray, template: FloatArray) -> FloatArray:
     s2 = _box_sum(image * image, th)
     var = np.maximum(s2 - s1 * s1 / n, 1e-12)
     out = num / np.sqrt(var)
-    out[:th] = out[-th:] = 0
-    out[:, :th] = out[:, -th:] = 0
-    return out
+    for a in (out, num):
+        a[:th] = a[-th:] = 0
+        a[:, :th] = a[:, -th:] = 0
+    return out, num
 
 
 def _local_maxima(score: FloatArray, threshold: float, half: int) -> tuple[FloatArray, FloatArray]:
@@ -133,18 +181,48 @@ def non_max_suppression(dets: list[Detection], overlap: float = 0.5) -> list[Det
     and their diameters differ by less than a factor of 2 (a small crater inside a large one is
     kept).
     """
-    kept: list[Detection] = []
-    for d in sorted(dets, key=lambda x: -x.score):
-        clash = False
-        for k in kept:
-            ratio = max(d.diameter_m, k.diameter_m) / min(d.diameter_m, k.diameter_m)
-            dist = np.hypot(d.row - k.row, d.col - k.col)
-            if ratio < 2 and dist < overlap * max(d.diameter_m, k.diameter_m) / 2:
-                clash = True
-                break
-        if not clash:
-            kept.append(d)
-    return kept
+    if not dets:
+        return []
+    order = sorted(dets, key=lambda x: -x.score)
+    rows = np.array([d.row for d in order])
+    cols = np.array([d.col for d in order])
+    diam = np.array([d.diameter_m for d in order])
+    keep = np.zeros(len(order), dtype=bool)
+    suppressed = np.zeros(len(order), dtype=bool)
+    for i in range(len(order)):
+        if suppressed[i]:
+            continue
+        keep[i] = True
+        big = np.maximum(diam, diam[i])
+        clash = (big / np.minimum(diam, diam[i]) < 2) & (
+            np.hypot(rows - rows[i], cols - cols[i]) < overlap * big / 2
+        )
+        suppressed |= clash
+    return [d for d, k in zip(order, keep, strict=True) if k]
+
+
+def _ncc_window(patch: FloatArray, template: FloatArray, r: int, c: int, search: int) -> FloatArray:
+    """NCC of ``template`` centred at rows r-search..r+search, cols c-search..c+search of ``patch``.
+
+    Direct sums over the few positions needed; positions whose window leaves the patch get -1.
+    """
+    h = template.shape[0] // 2
+    n = template.size
+    out = np.full((2 * search + 1, 2 * search + 1), -1.0)
+    r_lo, r_hi = max(r - search, h), min(r + search, patch.shape[0] - 1 - h)
+    c_lo, c_hi = max(c - search, h), min(c + search, patch.shape[1] - 1 - h)
+    if r_lo > r_hi or c_lo > c_hi:
+        return out
+    region = patch[r_lo - h : r_hi + h + 1, c_lo - h : c_hi + h + 1]
+    win = np.lib.stride_tricks.sliding_window_view(region, template.shape)
+    num = np.einsum("ijkl,kl->ij", win, template)
+    s1 = win.sum(axis=(2, 3))
+    s2 = np.einsum("ijkl,ijkl->ij", win, win)
+    var = np.maximum(s2 - s1 * s1 / n, 1e-12)
+    out[r_lo - r + search : r_hi - r + search + 1, c_lo - c + search : c_hi - c + search + 1] = (
+        num / np.sqrt(var)
+    )
+    return out
 
 
 def refine_detection(
@@ -161,32 +239,28 @@ def refine_detection(
     that), and the score is maximised over diameters within 3/8 of an octave of the detected one
     (1/16-octave steps) and over centres within half a radius.
     """
-    factor = max(1, 2 ** int(np.floor(np.log2(det.diameter_m / 2 / pixel_m / radius_px))))
+    factor = scale_factor(det.diameter_m / 2 / pixel_m, radius_px)
     px = pixel_m * factor
     best = det
     scales = 2.0 ** (np.linspace(-0.375, 0.375, steps))
-    half_max = int(np.ceil(SUPPORT * det.diameter_m * scales[-1] / 2 / px)) + 1
+    half_max = SUPPORT * det.diameter_m * scales[-1] / 2 / px + 1
     search = max(2, int(det.diameter_m / 4 / px))
-    r0 = int(round((det.row + 0.5) / factor - 0.5))
-    c0 = int(round((det.col + 0.5) / factor - 0.5))
-    pad = half_max + search
-    rows = slice(max((r0 - pad) * factor, 0), (r0 + pad + 1) * factor)
-    cols = slice(max((c0 - pad) * factor, 0), (c0 + pad + 1) * factor)
-    patch = downsample(image[rows, cols], factor)
-    pr, pc = r0 - rows.start // factor, c0 - cols.start // factor
+    pad = int(np.ceil((half_max + search + 1) * factor))
+    step = int(factor) if factor >= 1 else 1
+    r_lo = max(int(det.row) - pad, 0) // step * step
+    c_lo = max(int(det.col) - pad, 0) // step * step
+    crop = image[r_lo : int(det.row) + pad + 1, c_lo : int(det.col) + pad + 1]
+    patch = resample(crop, factor)
+    pr = int(round((det.row - r_lo + 0.5) / factor - 0.5))
+    pc = int(round((det.col - c_lo + 0.5) / factor - 0.5))
     for sc, kd in ((sc, kd) for sc in scales for kd in SIZING_DEGRADATION):
         d_m = det.diameter_m * sc
-        t = crater_template(d_m / 2 / px, sun, kd)
-        m = ncc_map(patch, t)
-        lo_r, lo_c = max(pr - search, 0), max(pc - search, 0)
-        win = m[lo_r : pr + search + 1, lo_c : pc + search + 1]
-        if win.size == 0:
-            continue
+        win = _ncc_window(patch, crater_template(d_m / 2 / px, sun, kd), pr, pc, search)
         y, x = np.unravel_index(np.argmax(win), win.shape)
         if best is det or win[y, x] > best.score:
-            fr = (lo_r + y + rows.start // factor + 0.5) * factor - 0.5
-            fc = (lo_c + x + cols.start // factor + 0.5) * factor - 0.5
-            best = Detection(fr, fc, float(d_m), float(win[y, x]), kd)
+            fr = r_lo + (pr - search + y + 0.5) * factor - 0.5
+            fc = c_lo + (pc - search + x + 0.5) * factor - 0.5
+            best = Detection(float(fr), float(fc), float(d_m), float(win[y, x]), kd)
     if best is det:
         return det
     # Score and template stage stay those of the full bank: sizing only moves the circle.
@@ -196,6 +270,7 @@ def refine_detection(
         best.diameter_m,
         max(det.score, best.score),
         det.template_degradation if det.score >= best.score else best.template_degradation,
+        det.snr,
     )
 
 
@@ -208,11 +283,16 @@ def detect_craters(
     threshold: float = 0.35,
     valid: NDArray[np.bool_] | None = None,
     refine: bool = True,
+    snr_min: float = 5.0,
+    noise: float | None = None,
 ) -> list[Detection]:
     """Detect craters between ``d_min_m`` and ``d_max_m`` in an image of ``pixel_m`` resolution.
 
     ``valid`` (same shape as the image) marks usable pixels; detections centred elsewhere are
     dropped and invalid pixels are filled with the valid median before correlation.
+    A candidate must also stand ``snr_min`` times above the pixel noise (``noise``, estimated
+    from the image when not given): correlation alone is blind to contrast, so pure noise can
+    correlate well with a small template.
     """
     if pixel_m <= 0 or not 0 < d_min_m < d_max_m:
         raise ValueError("need pixel_m > 0 and 0 < d_min_m < d_max_m")
@@ -224,24 +304,31 @@ def detect_craters(
     bank = {
         (r, k): crater_template(r, sun, k) for r in TEMPLATE_RADII_PX for k in TEMPLATE_DEGRADATION
     }
+    base_noise = noise if noise is not None else noise_sigma(img)
     found: list[Detection] = []
-    level = 0
+    level = min(0, int(np.floor(np.log2(d_min_m / (2 * TEMPLATE_RADII_PX[0] * pixel_m)))))
+    level = max(level, -2)  # at most 4x upsampling: smaller craters are below the image's reach
     while True:
-        factor = 2**level
+        factor = 2.0**level
         px = pixel_m * factor
         if 2 * TEMPLATE_RADII_PX[0] * px > d_max_m:
             break
         if 2 * TEMPLATE_RADII_PX[-1] * 2**0.25 * px >= d_min_m:
-            small = downsample(img, factor)
+            small = resample(img, factor)
             if min(small.shape) <= 2 * SUPPORT * TEMPLATE_RADII_PX[-1] + 2:
                 break
+            # Noise of the resampled image: upsampling does not lower it, block means do.
+            sigma = base_noise / max(factor, 1.0)
             for r in TEMPLATE_RADII_PX:
                 d_m = 2 * r * px
                 if not d_min_m <= d_m <= d_max_m:
                     continue
-                maps = np.stack([ncc_map(small, bank[(r, k)]) for k in TEMPLATE_DEGRADATION])
+                pairs = [correlate(small, bank[(r, k)]) for k in TEMPLATE_DEGRADATION]
+                maps = np.stack([p[0] for p in pairs])
                 best = maps.argmax(axis=0)
                 score = maps.max(axis=0)
+                snr = np.take_along_axis(np.stack([p[1] for p in pairs]), best[None], 0)[0] / sigma
+                score = np.where(snr >= snr_min, score, -1.0)
                 rows, cols = _local_maxima(score, threshold, max(1, int(r / 2)))
                 for y, x in zip(rows, cols, strict=True):
                     fr, fc = (y + 0.5) * factor - 0.5, (x + 0.5) * factor - 0.5
@@ -254,6 +341,7 @@ def detect_craters(
                             float(d_m),
                             float(score[y, x]),
                             TEMPLATE_DEGRADATION[best[y, x]],
+                            float(snr[y, x]),
                         )
                     )
         level += 1
@@ -271,6 +359,7 @@ def estimate_sun_azimuth(
     d_max_m: float = 1000.0,
     step_deg: float = 30.0,
     top: int = 10,
+    snr_min: float = 5.0,
 ) -> float:
     """Sun azimuth (deg clockwise from image up) at which crater templates fit the image best.
 
@@ -279,6 +368,7 @@ def estimate_sun_azimuth(
     For mosaics, call this per source image.
     """
     img = np.asarray(image, dtype=float)
+    base_noise = noise_sigma(img)
     best_az, best_val = 0.0, -np.inf
     for az in np.arange(0.0, 360.0, step_deg):
         sun = Sun(incidence_deg, float(az))
@@ -292,9 +382,11 @@ def estimate_sun_azimuth(
             small = downsample(img, factor)
             if min(small.shape) <= 2 * SUPPORT * TEMPLATE_RADII_PX[-1] + 2:
                 break
+            sigma = base_noise / factor
             for r in TEMPLATE_RADII_PX[::2]:
                 if d_min_m <= 2 * r * px <= d_max_m:
-                    score = ncc_map(small, crater_template(r, sun))
+                    score, amp = correlate(small, crater_template(r, sun))
+                    score = np.where(amp >= snr_min * sigma, score, -1.0)
                     rows, cols = _local_maxima(score, 0.0, max(1, int(r)))
                     peaks += list(score[rows, cols])
             level += 1

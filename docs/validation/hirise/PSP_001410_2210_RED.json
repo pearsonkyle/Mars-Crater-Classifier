@@ -1,0 +1,62 @@
+{
+ "observation": "PSP_001410_2210_RED",
+ "sun": {
+  "incidence_deg": 49.260774,
+  "azimuth_deg": 257.321421
+ },
+ "haze": 0.2,
+ "n_measured": 5279,
+ "precision_by_score": {
+  ">=0.5": {
+   "n": 5279,
+   "dtm_bowl_fraction": 0.774
+  },
+  ">=0.6": {
+   "n": 2776,
+   "dtm_bowl_fraction": 0.894
+  },
+  ">=0.7": {
+   "n": 846,
+   "dtm_bowl_fraction": 0.96
+  },
+  ">=0.8": {
+   "n": 30,
+   "dtm_bowl_fraction": 1.0
+  }
+ },
+ "precision_by_diameter": {
+  "20-50 m": {
+   "n": 2687,
+   "dtm_bowl_fraction": 0.899
+  },
+  "50-100 m": {
+   "n": 55,
+   "dtm_bowl_fraction": 0.855
+  },
+  "100-200 m": {
+   "n": 24,
+   "dtm_bowl_fraction": 0.583
+  },
+  "200-1000 m": {
+   "n": 10,
+   "dtm_bowl_fraction": 0.4
+  }
+ },
+ "depth_ratio": {
+  "n": 317,
+  "pearson_r": 0.58,
+  "spearman_r": 0.538,
+  "median_ratio_image_over_dtm": 0.921,
+  "grade_agreement": 0.959,
+  "grades_dtm": {
+   "fresh": 0,
+   "moderate": 15,
+   "heavy": 302
+  },
+  "grades_image": {
+   "fresh": 1,
+   "moderate": 4,
+   "heavy": 312
+  }
+ }
+}

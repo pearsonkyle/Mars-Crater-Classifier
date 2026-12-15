@@ -9,6 +9,8 @@ exactly in Fourier space. kappa * t (m^2) is the single degradation parameter.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -101,3 +103,23 @@ def depth_ratio_after_diffusion(
     size = int(2 ** np.ceil(np.log2(6 * diameter_m / pixel)))
     z = diffuse(crater_dem(size, pixel, diameter_m), pixel, kappa_t_m2)
     return measure_depth_ratio(z, pixel, diameter_m)
+
+
+@lru_cache(maxsize=64)
+def degraded_profile(kappa_t_over_d2: float, samples: int = 400) -> tuple[FloatArray, FloatArray]:
+    """Azimuthal-mean profile of a diffused fresh crater: r / R in [0, 3] and height / D.
+
+    Heights are relative to the far field; the rim-to-floor depth of the profile is its d/D.
+    """
+    d, pixel = 100.0, 100.0 / 96
+    size = 1024
+    z = diffuse(crater_dem(size, pixel, d), pixel, kappa_t_over_d2 * d * d)
+    c = (size - 1) / 2
+    r, prof = radial_profile(z, pixel, (c, c), 3.05 * d / 2, pixel)
+    r_norm = np.concatenate([[0.0], r / (d / 2)])
+    prof = np.concatenate([[prof[0]], prof]) / d
+    grid = np.linspace(0.0, 3.0, samples)
+    out = np.interp(grid, r_norm, prof)
+    out.flags.writeable = False
+    grid.flags.writeable = False
+    return grid, out

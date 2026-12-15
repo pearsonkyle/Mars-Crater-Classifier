@@ -1,0 +1,67 @@
+{
+ "observation": "ESP_016287_2205_RED",
+ "sun": {
+  "incidence_deg": 43.164773,
+  "azimuth_deg": 247.184777
+ },
+ "haze": 0.2,
+ "n_measured": 993,
+ "precision_by_score": {
+  ">=0.5": {
+   "n": 993,
+   "dtm_bowl_fraction": 0.612
+  },
+  ">=0.6": {
+   "n": 376,
+   "dtm_bowl_fraction": 0.689
+  },
+  ">=0.7": {
+   "n": 61,
+   "dtm_bowl_fraction": 0.852
+  },
+  ">=0.8": {
+   "n": 2,
+   "dtm_bowl_fraction": 1.0
+  }
+ },
+ "precision_by_diameter": {
+  "20-50 m": {
+   "n": 242,
+   "dtm_bowl_fraction": 0.74,
+   "chance_bowl_fraction": 0.157
+  },
+  "50-100 m": {
+   "n": 99,
+   "dtm_bowl_fraction": 0.687,
+   "chance_bowl_fraction": 0.073
+  },
+  "100-200 m": {
+   "n": 17,
+   "dtm_bowl_fraction": 0.529,
+   "chance_bowl_fraction": 0.0
+  },
+  "200-1000 m": {
+   "n": 18,
+   "dtm_bowl_fraction": 0.167,
+   "chance_bowl_fraction": 0.043
+  }
+ },
+ "chance_bowl_fraction": 0.122,
+ "depth_ratio": {
+  "n": 80,
+  "pearson_r": 0.604,
+  "spearman_r": 0.621,
+  "median_ratio_image_over_dtm": 0.639,
+  "grade_agreement": 0.938,
+  "grades_dtm": {
+   "fresh": 1,
+   "moderate": 4,
+   "heavy": 75
+  },
+  "grades_image": {
+   "fresh": 0,
+   "moderate": 0,
+   "heavy": 80
+  }
+ }
+}

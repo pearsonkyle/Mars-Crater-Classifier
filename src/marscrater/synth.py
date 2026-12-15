@@ -56,11 +56,16 @@ def band_noise(
 
 
 def brain_coral_relief(
-    shape: tuple[int, int], pixel_m: float, rng: np.random.Generator, relief_m: float = 1.0
+    shape: tuple[int, int], pixel_m: float, rng: np.random.Generator, relief_m: float = 0.5
 ) -> FloatArray:
-    """Labyrinthine ridges: the absolute value of band noise gives sinuous closed cells."""
+    """Labyrinthine ridges: the absolute value of band noise gives sinuous closed cells.
+
+    The crests are rounded by 2 m^2 of diffusion; with ``relief_m`` = 0.5 the ridges stand about
+    2 m above the troughs (95 % range) with slopes of 0.1 rms, as brain coral terrain (ridges
+    ~2 m high and 10-20 m wide; Noe Dobrea et al. 2007, Levy et al. 2009).
+    """
     f = band_noise(shape, pixel_m, (12.0, 30.0), 1.0, rng)
-    ridges = 1.0 - np.abs(f)
+    ridges = diffuse(1.0 - np.abs(f), pixel_m, 2.0)
     return relief_m * (ridges - ridges.mean()) / ridges.std()
 
 
@@ -70,12 +75,13 @@ def make_scene(
     sun: Sun | None = None,
     diameters_m: FloatArray | None = None,
     kappa_t_over_d2: FloatArray | None = None,
-    terrain_relief_m: float = 0.8,
+    terrain_relief_m: float = 0.5,
     haze: float = 0.15,
     albedo_rms: float = 0.03,
     noise_rms: float = 0.01,
     seed: int = 0,
     allow_overlap: bool = False,
+    edge_margin: float = 1.2,
 ) -> Scene:
     """Scene with the given craters (random positions) on brain-coral-like terrain."""
     rng = np.random.default_rng(seed)
@@ -95,7 +101,7 @@ def make_scene(
     craters: list[TrueCrater] = []
     for d, ktd in zip(diameters_m, kappa_t_over_d2, strict=True):
         radius_px = d / 2 / pixel_m
-        margin = 1.2 * radius_px
+        margin = edge_margin * radius_px
         for _ in range(200):  # keep craters apart unless overlaps are asked for
             row = rng.uniform(margin, shape[0] - margin)
             col = rng.uniform(margin, shape[1] - margin)

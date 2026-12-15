@@ -27,3 +27,6 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/make_validation.py" = ["E501"]  # Markdown table rows
