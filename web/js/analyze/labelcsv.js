@@ -1,7 +1,7 @@
 // Labels of the HiRISE label set: cycling, CSV out and in. No DOM, so Node tests can run it.
 
 export const LABELS = { 1: "crater", 0: "not", [-1]: "can't tell" };
-const ID = /^[A-Z]{3}_\d{6}_\d{4}:\d{1,7}$/;
+const ID = /^(CTX-)?[A-Z]{3}_\d{6}_\d{4}:\d{1,7}$/;
 
 /** Next label of a click: unlabelled → crater → not → can't tell → unlabelled. */
 export function cycle(label) {

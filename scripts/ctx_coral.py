@@ -199,6 +199,309 @@ def cmd_register(args: argparse.Namespace) -> None:
         print(json.dumps(r), flush=True)
 
 
+def square_window(mosaic: TiledTiff, lat: tuple[float, float], lon: tuple[float, float]):
+    """CTX between two latitudes and longitudes resampled to square pixels (the mosaic's pixels
+    are square in degrees, so narrower east-west by cos(latitude)), with a function giving the
+    latitude and longitude of a (row, col) of the result."""
+    from marscrater.render import _sample
+
+    img, (r0, c0) = mosaic.window(lat, lon)
+    lat_mid = float(np.mean(lat))
+    east_m, north_m = mosaic.metres_per_px(lat_mid)
+    ny = img.shape[0]
+    nx = int(img.shape[1] * east_m / north_m)
+    rows = np.arange(ny, dtype=float)
+    cols = np.arange(nx) * north_m / east_m
+    rr, cc = np.meshgrid(rows, cols, indexing="ij")
+    sq = _sample(img.astype(float), rr, np.minimum(cc, img.shape[1] - 1))
+    sq[_sample((img == 0).astype(float), rr, np.minimum(cc, img.shape[1] - 1)) > 0] = 0
+
+    def latlon(row, col):
+        return mosaic.latlon(
+            r0 + np.asarray(row) + 0.5, c0 + np.asarray(col) * north_m / east_m + 0.5
+        )
+
+    def pixel(la, lo):
+        r, c = mosaic.pixel(la, lo)
+        return r - r0 - 0.5, (c - c0 - 0.5) * east_m / north_m
+
+    return sq, north_m, latlon, pixel
+
+
+def scene_candidates(obs: str, reg: dict, tiles, mosaic: TiledTiff, d_min: float) -> dict:
+    from marscrater.detect import detect_craters, estimate_sun_azimuth
+    from marscrater.features import candidate_features
+    from marscrater.render import Sun
+
+    label = (CACHE / obs / "RED.LBL").read_text(errors="replace")
+    lat = [float(label_value(label, k)) for k in ("MINIMUM_LATITUDE", "MAXIMUM_LATITUDE")]
+    lon = [float(label_value(label, k)) for k in ("WESTERNMOST_LONGITUDE", "EASTERNMOST_LONGITUDE")]
+    dn, de = reg["shift_north_m"], reg["shift_east_m"]
+    k_lat = 180 / np.pi / 3396190.0
+    dlat, dlon = dn * k_lat, de * k_lat / np.cos(np.radians(np.mean(lat)))
+    img, px, latlon, pixel = square_window(
+        mosaic, (lat[0] + dlat, lat[1] + dlat), (lon[0] + dlon, lon[1] + dlon)
+    )
+    # Footprint: where the shifted browse has data.
+    from PIL import Image
+
+    from marscrater.render import _sample
+
+    browse = np.asarray(Image.open(CACHE / obs / "abrowse.jpg").convert("L"), dtype=float)
+    rmap = RdrMap(label, float(label_value(label, "LINE_SAMPLES")) / browse.shape[1])
+    yy, xx = np.mgrid[: img.shape[0], : img.shape[1]]
+    la, lo = latlon(yy, xx)
+    br, bc = rmap.pixel(la - dlat, lo - dlon)
+    ok = (br >= 0) & (bc >= 0) & (br <= browse.shape[0] - 1) & (bc <= browse.shape[1] - 1)
+    foot = ok & (
+        _sample(browse, np.clip(br, 0, browse.shape[0] - 1), np.clip(bc, 0, browse.shape[1] - 1))
+        > 2
+    )
+    foot &= img > 0
+    # Brain coral tiles of this image (vetted yes), moved by the registration.
+    t = tiles[(tiles.image == obs) & (tiles.status == "vetted_yes")]
+    coral = np.zeros(img.shape, bool)
+    for la_t, lo_t, size in zip(t.lat, t.lon_east, t.tile_m, strict=True):
+        r, c = pixel(la_t + dlat, lo_t + dlon)
+        h = size / 2 / px
+        coral[
+            max(0, int(r - h)) : max(0, int(np.ceil(r + h))),
+            max(0, int(c - h)) : max(0, int(np.ceil(c + h))),
+        ] = True
+    tile_px = int(np.ceil((t.tile_m.max() if len(t) else 128.0) / px))
+    inside = _erode_px(coral, tile_px) & foot
+    # Outside: the ground around the brain coral, from one tile to 1 km beyond its edge.
+    ring_px = int(np.ceil(1000.0 / px))
+    outside = ~_dilate_px(coral, tile_px) & _dilate_px(coral, ring_px) & foot
+    if not (inside.any() or outside.any()):
+        raise ValueError(f"{obs}: no brain coral inside the footprint after registration")
+    # Detect only in the bounding box of the two regions, with 1 km of context.
+    use = _dilate_px(inside | outside, ring_px // 4)
+    ys, xs = np.nonzero(use)
+    y0, y1 = max(0, ys.min() - ring_px), min(img.shape[0], ys.max() + ring_px)
+    x0, x1 = max(0, xs.min() - ring_px), min(img.shape[1], xs.max() + ring_px)
+    sub = img[y0:y1, x0:x1]
+    valid = foot[y0:y1, x0:x1]
+    az = estimate_sun_azimuth(np.where(valid, sub, np.median(sub[valid])), px, d_min_m=d_min)
+    sun = Sun(55.0, az)
+    dets = detect_craters(
+        sub,
+        px,
+        sun,
+        d_min_m=d_min,
+        d_max_m=1000.0,
+        threshold=0.2,
+        valid=valid & use[y0:y1, x0:x1],
+        snr_min=3.0,
+        nms_ratio=1.2,
+    )
+    feats = [candidate_features(sub, px, sun, d) for d in dets]
+    dets = [type(d)(d.row + y0, d.col + x0, d.diameter_m, d.score, d.snr) for d in dets]
+    rows = np.array([d.row for d in dets])
+    cols = np.array([d.col for d in dets])
+    region = np.full(len(dets), -1)
+    if len(dets):
+        ri, ci = rows.astype(int), cols.astype(int)
+        region[inside[ri, ci]] = 1
+        region[outside[ri, ci]] = 0
+    lat_d, lon_d = latlon(rows, cols) if len(dets) else (np.zeros(0), np.zeros(0))
+    out = {
+        "row": rows,
+        "col": cols,
+        "lat": lat_d,
+        "lon": lon_d,
+        "diameter_m": np.array([d.diameter_m for d in dets]),
+        "score": np.array([d.score for d in dets]),
+        "snr": np.array([d.snr for d in dets]),
+        "features": np.array(feats),
+        "region": region,
+        "pixel_m": px,
+        "sun_azimuth_deg": az,
+        "area_inside_km2": inside.sum() * (px / 1e3) ** 2,
+        "area_outside_km2": outside.sum() * (px / 1e3) ** 2,
+    }
+    np.savez(CACHE / obs / "candidates.npz", **out)
+    return {
+        "observation": obs,
+        "candidates": len(dets),
+        "inside": int(np.sum(region == 1)),
+        "outside": int(np.sum(region == 0)),
+        "area_inside_km2": round(float(out["area_inside_km2"]), 2),
+        "area_outside_km2": round(float(out["area_outside_km2"]), 2),
+        "sun_azimuth_deg": az,
+    }
+
+
+def _erode_px(a: np.ndarray, n: int) -> np.ndarray:
+    """Erosion by a square of half-width n pixels (summed-area table)."""
+    c = _box(a.astype(float), n)
+    return c >= (2 * n + 1) ** 2 - 0.5
+
+
+def _dilate_px(a: np.ndarray, n: int) -> np.ndarray:
+    return _box(a.astype(float), n) > 0.5
+
+
+def cmd_candidates(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    if args.d_min <= 0:
+        sys.exit("--d-min must be positive")
+    shifts = json.loads((CACHE / "shifts.json").read_text())
+    tiles = pd.read_csv(args.tiles)
+    mosaics: dict[str, TiledTiff] = {}
+    for obs, reg in shifts.items():
+        if not reg.get("good") or (args.observations and obs not in args.observations):
+            continue
+        done = CACHE / obs / "candidates.npz"
+        skip = CACHE / obs / "skipped.txt"
+        if (done.exists() or skip.exists()) and not args.redo:
+            continue
+        m = mosaics.setdefault(reg["mosaic"], open_mosaic(reg["mosaic"]))
+        try:
+            print(json.dumps(scene_candidates(obs, reg, tiles, m, args.d_min)), flush=True)
+        except ValueError as err:
+            skip.write_text(str(err))
+            print(f"skipped: {err}", flush=True)
+
+
+def cmd_rank(args: argparse.Namespace) -> None:
+    """Crater probability of every CTX candidate from the CTX classifier, trained on all twelve
+    tiles of the CTX crater catalogue (Francis et al. 2020; scripts/ctx_benchmark.py)."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    train = sorted(Path("data/cache/ctx_candidates").glob("*.npz"))
+    if not train:
+        sys.exit("no CTX training candidates: run scripts/ctx_benchmark.py candidates first")
+    x, y = [], []
+    for f in train:
+        with np.load(f) as z:
+            x.append(z["features"])
+            y.append((z["match_clustered"] >= 0).astype(int))
+    clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
+    clf.fit(np.concatenate(x), np.concatenate(y))
+    for f in sorted(CACHE.glob("*/candidates.npz")):
+        with np.load(f) as z:
+            feats = z["features"]
+        p = clf.predict_proba(feats)[:, 1] if len(feats) else np.zeros(0)
+        np.save(f.with_name("p.npy"), p)
+        print(f"{f.parent.name}: {len(p)} candidates, p >= 0.5: {int(np.sum(p >= 0.5))}")
+
+
+def cmd_chips(args: argparse.Namespace) -> None:
+    """Label set: chips of CTX candidates inside and around brain coral (CTX | HiRISE browse,
+    registered), most likely first plus a random fifth, deduplicated by probability."""
+    from hirise_labels import CHIP, SPRITE_COLS, _resize, dedupe, human_labels
+    from PIL import Image
+
+    if args.n < 1 or args.d_min <= 0:
+        sys.exit("need --n >= 1 and --d-min > 0")
+    shifts = json.loads((CACHE / "shifts.json").read_text())
+    done = human_labels(args.labels) if args.labels else {}
+    rng = np.random.default_rng(args.seed)
+    mosaics: dict[str, TiledTiff] = {}
+    chips, items = [], []
+    for f in sorted(CACHE.glob("*/candidates.npz")):
+        obs = f.parent.name
+        z = dict(np.load(f))
+        if not (f.with_name("p.npy")).exists() or not len(z["row"]):
+            continue
+        p = np.load(f.with_name("p.npy"))
+        big = np.flatnonzero((z["diameter_m"] >= args.d_min) & (z["region"] >= 0))
+        if not big.size:
+            continue
+        keep = big[dedupe(z["row"][big], z["col"][big], z["diameter_m"][big], p[big])]
+        keep = np.array([i for i in keep if f"CTX-{obs}:{i}" not in done], dtype=int)
+        order = keep[np.argsort(-p[keep])]
+        n_top = int(round(args.n * 0.8))
+        tail = order[n_top:]
+        extra = rng.choice(tail, size=min(args.n - n_top, tail.size), replace=False)
+        pick = np.concatenate([order[:n_top], extra])
+        pick = pick[np.argsort(-p[pick])]
+        reg = shifts[obs]
+        m = mosaics.setdefault(reg["mosaic"], open_mosaic(reg["mosaic"]))
+        label = (CACHE / obs / "RED.LBL").read_text(errors="replace")
+        browse = np.asarray(Image.open(CACHE / obs / "abrowse.jpg").convert("L"), dtype=float)
+        rmap = RdrMap(label, float(label_value(label, "LINE_SAMPLES")) / browse.shape[1])
+        k_lat = 180 / np.pi / 3396190.0
+        for i in pick:
+            la, lo, d = float(z["lat"][i]), float(z["lon"][i]), float(z["diameter_m"][i])
+            half = 1.6 * d * k_lat
+            win, px, latlon, _ = square_window(
+                m,
+                (la - half, la + half),
+                (lo - half / np.cos(np.radians(la)), lo + half / np.cos(np.radians(la))),
+            )
+            if win.size == 0 or (win == 0).mean() > 0.05:
+                continue
+            yy, xx = np.mgrid[: win.shape[0], : win.shape[1]]
+            wl, wo = latlon(yy, xx)
+            dlat = reg["shift_north_m"] * k_lat
+            dlon = reg["shift_east_m"] * k_lat / np.cos(np.radians(la))
+            br, bc = rmap.pixel(wl - dlat, wo - dlon)
+            from marscrater.render import _sample
+
+            hb = _sample(
+                browse, np.clip(br, 0, browse.shape[0] - 1), np.clip(bc, 0, browse.shape[1] - 1)
+            )
+            panels = []
+            for a in (win.astype(float), hb):
+                a = _resize(a, CHIP)
+                lo_, hi_ = np.percentile(a, [1, 99])
+                panels.append(np.clip((a - lo_) / max(hi_ - lo_, 1e-9), 0, 1))
+            chips.append((np.hstack(panels) * 255).astype(np.uint8))
+            items.append(
+                {
+                    "id": f"CTX-{obs}:{int(i)}",
+                    "row": round(float(z["row"][i]), 1),
+                    "col": round(float(z["col"][i]), 1),
+                    "diameter_m": round(d, 1),
+                    "score": round(float(p[i]), 3),
+                    "lat": round(la, 5),
+                    "lon": round(lo, 5),
+                    "region": "brain coral" if z["region"][i] == 1 else "around",
+                }
+            )
+        print(f"{obs}: {len(pick)} picked", flush=True)
+    if not chips:
+        sys.exit("no chips")
+    order = np.argsort([-it["score"] for it in items])
+    chips = [chips[i] for i in order]
+    items = [items[i] for i in order]
+    nrow = int(np.ceil(len(chips) / SPRITE_COLS))
+    sheet = np.zeros((nrow * CHIP, SPRITE_COLS * 2 * CHIP), np.uint8)
+    for k, ch in enumerate(chips):
+        r, c = divmod(k, SPRITE_COLS)
+        sheet[r * CHIP : (r + 1) * CHIP, c * 2 * CHIP : (c + 1) * 2 * CHIP] = ch
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    stem = "CTX_Deuteronilus_Protonilus"
+    Image.fromarray(sheet).save(out / f"{stem}.jpg", quality=75)
+    meta = {
+        "scene": "CTX mosaics, Deuteronilus and Protonilus",
+        "terrain": "CTX (left) and the HiRISE browse (right), brain coral and the ground around it",
+        "lat_deg": None,
+        "lon_deg": None,
+        "dtm": "",
+        "chip_px": CHIP,
+        "crop_over_diameter": 3.2,
+        "columns": SPRITE_COLS,
+        "items": items,
+        "order": "most likely craters first",
+        "set": f"CTX, candidates ≥ {args.d_min:.0f} m in and around brain coral",
+        "file": stem,
+    }
+    (out / f"{stem}.json").write_text(json.dumps(meta))
+    index = json.loads((out / "index.json").read_text()) if (out / "index.json").exists() else []
+    index = [e for e in index if e.get("file") != stem]
+    index.insert(
+        0, {k: meta[k] for k in ("scene", "terrain", "lat_deg", "lon_deg", "dtm", "set", "file")}
+    )
+    index[0]["n"] = len(items)
+    (out / "index.json").write_text(json.dumps(index, indent=1))
+    print(f"{stem}: {len(items)} chips")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -213,6 +516,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     r.add_argument("--redo", action="store_true")
     r.set_defaults(func=cmd_register)
+    c = sub.add_parser("candidates")
+    c.add_argument("observations", nargs="*")
+    c.add_argument("--d-min", type=float, default=50.0)
+    c.add_argument(
+        "--tiles", type=Path, default=Path("/mnt/project-files/brain-coral-masks/tiles.csv.gz")
+    )
+    c.add_argument("--redo", action="store_true")
+    c.set_defaults(func=cmd_candidates)
+    rk = sub.add_parser("rank")
+    rk.set_defaults(func=cmd_rank)
+    ch = sub.add_parser("chips")
+    ch.add_argument("--n", type=int, default=60, help="chips per image")
+    ch.add_argument("--d-min", type=float, default=50.0)
+    ch.add_argument("--seed", type=int, default=0)
+    ch.add_argument("--labels", type=Path, nargs="*")
+    ch.add_argument("--out", type=Path, default=Path("web/labelsets/hirise"))
+    ch.set_defaults(func=cmd_chips)
     args = ap.parse_args(argv)
     args.func(args)
     return 0

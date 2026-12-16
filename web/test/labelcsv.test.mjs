@@ -26,3 +26,10 @@ test("unknown ids are not exported; malformed rows are skipped on import", () =>
   assert.equal(skipped, 2);
   assert.throws(() => fromCsv("a,b\n1,2\n"), /columns id and label/);
 });
+
+test("CTX ids carry a prefix and survive the round trip", () => {
+  const items = [{ id: "CTX-ESP_045640_2210:17", row: 1, col: 2, diameter_m: 60 }];
+  const csv = toCsv({ "CTX-ESP_045640_2210:17": 1 }, items, "K");
+  assert.match(csv, /CTX-ESP_045640_2210:17,CTX-ESP_045640_2210,/);
+  assert.deepEqual(fromCsv(csv).labels, { "CTX-ESP_045640_2210:17": 1 });
+});

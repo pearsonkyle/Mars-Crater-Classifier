@@ -77,7 +77,7 @@ export async function mountLabelSet() {
       drawChip(cv, start + j);
       const cap = document.createElement("div");
       cap.className = "ls-cap";
-      const d = document.createElement("span"); d.textContent = `D ${Math.round(it.diameter_m)} m · image | DTM`;
+      const d = document.createElement("span"); d.textContent = `D ${Math.round(it.diameter_m)} m · ${meta.file?.startsWith("CTX") ? `CTX | HiRISE${it.region ? ` · ${it.region}` : ""}` : "image | DTM"}`;
       const tag = document.createElement("span"); tag.className = "ls-tag";
       cap.append(d, tag);
       el.append(cv, cap);
