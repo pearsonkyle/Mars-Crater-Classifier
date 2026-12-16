@@ -10,6 +10,11 @@ Scripts in `scripts/` run the benchmarks and write everything in `docs/validatio
   `python scripts/ctx_benchmark.py candidates data/cache/mcc --workers 4` then `... train data/cache/mcc`;
   `python scripts/hirise_dtm_check.py data/hirise/<obs>`; `python scripts/make_validation.py` writes `docs/VALIDATION.md`.
 
+- Web site (`web/`, plain ES modules, no build step): `node --test web/test/*.test.mjs`;
+  `python scripts/build_site.py && python -m http.server -d _site 8000`. `web/js/core/` is the port of
+  the package (no DOM) and must equal Python: after changing either, run `scripts/make_web_reference.py`.
+  Browser model: `scripts/ctx_benchmark.py export`. Figures: `scripts/make_figures.py`.
+
 ## Rules for this repo
 - `src/marscrater/` is science code: numpy only, no plotting, no network, no scikit-learn. Plotting,
   downloads and model training live in `scripts/`.
