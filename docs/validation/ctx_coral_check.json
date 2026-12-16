@@ -1,0 +1,51 @@
+{
+ "scheme": "each labelled image scored by a model without its labels",
+ "images": {
+  "ESP_019359_2200": {
+   "labelled": 48,
+   "craters": 22,
+   "auc": 0.857
+  },
+  "ESP_029328_2200": {
+   "labelled": 54,
+   "craters": 6,
+   "auc": 0.965
+  },
+  "ESP_045508_2190": {
+   "labelled": 55,
+   "craters": 4,
+   "auc": 1.0
+  },
+  "ESP_045640_2210": {
+   "labelled": 59,
+   "craters": 2,
+   "auc": 1.0
+  },
+  "ESP_046497_2195": {
+   "labelled": 54,
+   "craters": 14,
+   "auc": 0.959
+  }
+ },
+ "pooled": {
+  "labelled": 270,
+  "craters": 48,
+  "auc_catalogue_only": 0.942,
+  "auc_catalogue_and_people": 0.956,
+  "craters_in_top_50": 0.72,
+  "low_probability_tail": {
+   "p<0.05": {
+    "labelled": 145,
+    "craters": 0
+   },
+   "p<0.1": {
+    "labelled": 175,
+    "craters": 1
+   },
+   "p<0.2": {
+    "labelled": 202,
+    "craters": 5
+   }
+  }
+ }
+}

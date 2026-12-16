@@ -366,26 +366,92 @@ def cmd_candidates(args: argparse.Namespace) -> None:
 
 
 def cmd_rank(args: argparse.Namespace) -> None:
-    """Crater probability of every CTX candidate from the CTX classifier, trained on all twelve
-    tiles of the CTX crater catalogue (Francis et al. 2020; scripts/ctx_benchmark.py)."""
+    """Crater probability of every CTX candidate. Training: all twelve tiles of the CTX crater
+    catalogue (Francis et al. 2020; scripts/ctx_benchmark.py) plus people's labels on brain coral
+    (weight 5). An image with labels is scored by a model that left that image's labels out, and
+    those scores are checked against the labels (docs/validation/ctx_coral_check.json)."""
+    from hirise_labels import _auc, human_labels
     from sklearn.ensemble import HistGradientBoostingClassifier
 
     train = sorted(Path("data/cache/ctx_candidates").glob("*.npz"))
     if not train:
         sys.exit("no CTX training candidates: run scripts/ctx_benchmark.py candidates first")
-    x, y = [], []
+    x0, y0 = [], []
     for f in train:
         with np.load(f) as z:
-            x.append(z["features"])
-            y.append((z["match_clustered"] >= 0).astype(int))
-    clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
-    clf.fit(np.concatenate(x), np.concatenate(y))
+            x0.append(z["features"])
+            y0.append((z["match_clustered"] >= 0).astype(int))
+    x0, y0 = np.concatenate(x0), np.concatenate(y0)
+    human = human_labels(args.labels) if args.labels else {}
+    scenes = {}
     for f in sorted(CACHE.glob("*/candidates.npz")):
         with np.load(f) as z:
-            feats = z["features"]
-        p = clf.predict_proba(feats)[:, 1] if len(feats) else np.zeros(0)
-        np.save(f.with_name("p.npy"), p)
-        print(f"{f.parent.name}: {len(p)} candidates, p >= 0.5: {int(np.sum(p >= 0.5))}")
+            scenes[f.parent.name] = {k: z[k] for k in ("features", "diameter_m", "region")}
+    people: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for key, lab in human.items():
+        if not key.startswith("CTX-") or lab < 0:
+            continue
+        obs, i = key[4:].split(":")
+        if obs in scenes:
+            people.setdefault(obs, ([], []))
+            people[obs][0].append(int(i))
+            people[obs][1].append(lab)
+    people = {o: (np.array(i), np.array(y)) for o, (i, y) in people.items()}
+
+    def model(leave_out: str | None):
+        xs, ys, ws = [x0], [y0], [np.ones(len(y0))]
+        for o, (idx, y) in people.items():
+            if o != leave_out:
+                xs.append(scenes[o]["features"][idx])
+                ys.append(y)
+                ws.append(np.full(len(y), 5.0))
+        clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
+        return clf.fit(np.concatenate(xs), np.concatenate(ys), sample_weight=np.concatenate(ws))
+
+    full = model(None)
+    report: dict = {
+        "scheme": "each labelled image scored by a model without its labels",
+        "images": {},
+    }
+    pooled_p, pooled_y, pooled_f = [], [], []
+    for obs, sc in scenes.items():
+        clf = model(obs) if obs in people else full
+        p = clf.predict_proba(sc["features"])[:, 1] if len(sc["features"]) else np.zeros(0)
+        np.save(CACHE / obs / "p.npy", p)
+        if obs in people:
+            idx, y = people[obs]
+            # The Francis-only model too, for comparison.
+            pooled_p.append(p[idx])
+            pooled_y.append(y)
+            report["images"][obs] = {
+                "labelled": int(len(y)),
+                "craters": int(y.sum()),
+                "auc": round(_auc(p[idx], y), 3) if 0 < y.sum() < len(y) else None,
+            }
+    if people:
+        clf_f = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
+        clf_f.fit(x0, y0)
+        for obs in scenes:  # the same order as pooled_p and pooled_y
+            if obs in people:
+                idx = people[obs][0]
+                pooled_f.append(clf_f.predict_proba(scenes[obs]["features"][idx])[:, 1])
+        p, y, pf = np.concatenate(pooled_p), np.concatenate(pooled_y), np.concatenate(pooled_f)
+        o = np.argsort(-p)
+        tail = {}
+        for t in (0.05, 0.1, 0.2):
+            k = p < t
+            tail[f"p<{t}"] = {"labelled": int(k.sum()), "craters": int(y[k].sum())}
+        report["pooled"] = {
+            "labelled": int(len(y)),
+            "craters": int(y.sum()),
+            "auc_catalogue_only": round(_auc(pf, y), 3),
+            "auc_catalogue_and_people": round(_auc(p, y), 3),
+            "craters_in_top_50": round(float(y[o[:50]].mean()), 3),
+            "low_probability_tail": tail,
+        }
+        out = Path("docs/validation/ctx_coral_check.json")
+        out.write_text(json.dumps(report, indent=1))
+        print(json.dumps(report["pooled"], indent=1))
 
 
 def cmd_chips(args: argparse.Namespace) -> None:
@@ -394,8 +460,10 @@ def cmd_chips(args: argparse.Namespace) -> None:
     from hirise_labels import CHIP, SPRITE_COLS, _resize, dedupe, human_labels
     from PIL import Image
 
-    if args.n < 1 or args.d_min <= 0:
-        sys.exit("need --n >= 1 and --d-min > 0")
+    if args.n < 1 or args.d_min <= 0 or args.tail < 0:
+        sys.exit("need --n >= 1, --d-min > 0 and --tail >= 0")
+    if args.threshold is not None and not 0 < args.threshold < 1:
+        sys.exit("--threshold must be in (0, 1)")
     shifts = json.loads((CACHE / "shifts.json").read_text())
     done = human_labels(args.labels) if args.labels else {}
     rng = np.random.default_rng(args.seed)
@@ -413,10 +481,17 @@ def cmd_chips(args: argparse.Namespace) -> None:
         keep = big[dedupe(z["row"][big], z["col"][big], z["diameter_m"][big], p[big])]
         keep = np.array([i for i in keep if f"CTX-{obs}:{i}" not in done], dtype=int)
         order = keep[np.argsort(-p[keep])]
-        n_top = int(round(args.n * 0.8))
-        tail = order[n_top:]
-        extra = rng.choice(tail, size=min(args.n - n_top, tail.size), replace=False)
-        pick = np.concatenate([order[:n_top], extra])
+        if args.threshold is not None:
+            # A count set: every candidate the model cannot rule out, and a random sample of the
+            # rest to measure how many craters lie below the threshold.
+            top, tail = order[p[order] >= args.threshold], order[p[order] < args.threshold]
+            extra = rng.choice(tail, size=min(args.tail, tail.size), replace=False)
+            pick = np.concatenate([top, extra])
+        else:
+            n_top = int(round(args.n * 0.8))
+            tail = order[n_top:]
+            extra = rng.choice(tail, size=min(args.n - n_top, tail.size), replace=False)
+            pick = np.concatenate([order[:n_top], extra])
         pick = pick[np.argsort(-p[pick])]
         reg = shifts[obs]
         m = mosaics.setdefault(reg["mosaic"], open_mosaic(reg["mosaic"]))
@@ -475,7 +550,7 @@ def cmd_chips(args: argparse.Namespace) -> None:
         sheet[r * CHIP : (r + 1) * CHIP, c * 2 * CHIP : (c + 1) * 2 * CHIP] = ch
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    stem = "CTX_Deuteronilus_Protonilus"
+    stem = "CTX_count" if args.threshold is not None else "CTX_Deuteronilus_Protonilus"
     Image.fromarray(sheet).save(out / f"{stem}.jpg", quality=75)
     meta = {
         "scene": "CTX mosaics, Deuteronilus and Protonilus",
@@ -488,7 +563,13 @@ def cmd_chips(args: argparse.Namespace) -> None:
         "columns": SPRITE_COLS,
         "items": items,
         "order": "most likely craters first",
-        "set": f"CTX, candidates ≥ {args.d_min:.0f} m in and around brain coral",
+        "set": (
+            f"CTX count set: every candidate ≥ {args.d_min:.0f} m with p ≥ {args.threshold}"
+            f" and {args.tail} below per image"
+            if args.threshold is not None
+            else f"CTX, candidates ≥ {args.d_min:.0f} m in and around brain coral"
+        ),
+        "threshold": args.threshold,
         "file": stem,
     }
     (out / f"{stem}.json").write_text(json.dumps(meta))
@@ -525,12 +606,15 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--redo", action="store_true")
     c.set_defaults(func=cmd_candidates)
     rk = sub.add_parser("rank")
+    rk.add_argument("--labels", type=Path, nargs="*", help="label CSVs (CTX- ids are used)")
     rk.set_defaults(func=cmd_rank)
     ch = sub.add_parser("chips")
     ch.add_argument("--n", type=int, default=60, help="chips per image")
     ch.add_argument("--d-min", type=float, default=50.0)
     ch.add_argument("--seed", type=int, default=0)
     ch.add_argument("--labels", type=Path, nargs="*")
+    ch.add_argument("--threshold", type=float, help="count set: every candidate with p >= this")
+    ch.add_argument("--tail", type=int, default=15, help="count set: random candidates below")
     ch.add_argument("--out", type=Path, default=Path("web/labelsets/hirise"))
     ch.set_defaults(func=cmd_chips)
     args = ap.parse_args(argv)

@@ -353,6 +353,32 @@ def people_section() -> list[str]:
     return out
 
 
+def ctx_coral_section() -> list[str]:
+    f = DOCS / "validation/ctx_coral_check.json"
+    if not f.exists():
+        return ["No CTX labels by people yet."]
+    r = json.loads(f.read_text())
+    q = r["pooled"]
+    out = [
+        "| Image | Labelled | Craters | ROC area (held out) |",
+        "|---|---|---|---|",
+    ]
+    for name, v in r["images"].items():
+        out.append(f"| {name} | {v['labelled']} | {v['craters']} | {v['auc']} |")
+    tail = "; ".join(
+        f"{k}: {v['craters']} craters among {v['labelled']} labelled"
+        for k, v in q["low_probability_tail"].items()
+    )
+    out += [
+        "",
+        f"Pooled ({q['labelled']} candidates, {q['craters']} craters): ROC area"
+        f" {q['auc_catalogue_only']} for the catalogue-trained classifier alone,"
+        f" {q['auc_catalogue_and_people']} with people's labels of the other images;"
+        f" {q['craters_in_top_50']:.0%} of its top 50 are craters. Below the threshold: {tail}.",
+    ]
+    return out
+
+
 def main() -> int:
     t1, worst = table1()
     lines = [
@@ -465,6 +491,20 @@ def main() -> int:
         " above the image alone; both still miss most craters at a usable threshold, so neither"
         " gives counts yet. The labelled candidates were partly chosen by earlier models, so they"
         " are not a random sample of the scenes.",
+        "",
+        "### 6c. CTX on brain coral: Deuteronilus and Protonilus Mensae",
+        "",
+        "The USGS block-adjusted CTX mosaics of the exploration zones (about 5 m/pixel) read by"
+        " HTTP range (`scripts/ctx_mosaic.py`). Brain coral: the Brain Coral Network's vetted tiles"
+        " in 84 HiRISE images, moved onto CTX by registering each image's map-projected browse to"
+        " the mosaic (`scripts/ctx_coral.py register`: masked normalized cross-correlation at 10 m;"
+        " shifts of 350–650 m, mostly north; 58 images registered with a distinct peak). Candidates"
+        " ≥ 50 m inside the brain coral (one tile in from its edge) and from one tile to 1 km"
+        " outside it; 15 images hold 120 km² of brain coral and 278 km² around it. Labels: the"
+        " Label tab's CTX sets (`data/reference/ctx_labels/`), the CTX mosaic beside the"
+        " registered HiRISE browse; the first set was 80 % most likely and 20 % random.",
+        "",
+        *ctx_coral_section(),
         "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",

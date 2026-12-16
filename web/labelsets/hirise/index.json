@@ -5,9 +5,9 @@
   "lat_deg": null,
   "lon_deg": null,
   "dtm": "",
-  "set": "CTX, candidates \u2265 50 m in and around brain coral",
-  "file": "CTX_Deuteronilus_Protonilus",
-  "n": 300
+  "set": "CTX count set: every candidate \u2265 50 m with p \u2265 0.1 and 15 below per image",
+  "file": "CTX_count",
+  "n": 1085
  },
  {
   "scene": "ESP_016287_2205",

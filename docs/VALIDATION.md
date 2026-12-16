@@ -170,6 +170,20 @@ Pooled over the held-out scenes:
 
 The DTM test called none of the craters people found "not" (round 2 showed its "not" candidates only in the random fifth, so that is a weak test), but it calls more than half of them "unsure" (25 of 43; recall of its "crater" 0.24 to 1.0 by scene), and most of what it calls a crater is not one: it is at best a pre-filter, not a count. The DTM inputs raise the model's precision well above the image alone; both still miss most craters at a usable threshold, so neither gives counts yet. The labelled candidates were partly chosen by earlier models, so they are not a random sample of the scenes.
 
+### 6c. CTX on brain coral: Deuteronilus and Protonilus Mensae
+
+The USGS block-adjusted CTX mosaics of the exploration zones (about 5 m/pixel) read by HTTP range (`scripts/ctx_mosaic.py`). Brain coral: the Brain Coral Network's vetted tiles in 84 HiRISE images, moved onto CTX by registering each image's map-projected browse to the mosaic (`scripts/ctx_coral.py register`: masked normalized cross-correlation at 10 m; shifts of 350–650 m, mostly north; 58 images registered with a distinct peak). Candidates ≥ 50 m inside the brain coral (one tile in from its edge) and from one tile to 1 km outside it; 15 images hold 120 km² of brain coral and 278 km² around it. Labels: the Label tab's CTX sets (`data/reference/ctx_labels/`), the CTX mosaic beside the registered HiRISE browse; the first set was 80 % most likely and 20 % random.
+
+| Image | Labelled | Craters | ROC area (held out) |
+|---|---|---|---|
+| ESP_019359_2200 | 48 | 22 | 0.857 |
+| ESP_029328_2200 | 54 | 6 | 0.965 |
+| ESP_045508_2190 | 55 | 4 | 1.0 |
+| ESP_045640_2210 | 59 | 2 | 1.0 |
+| ESP_046497_2195 | 54 | 14 | 0.959 |
+
+Pooled (270 candidates, 48 craters): ROC area 0.942 for the catalogue-trained classifier alone, 0.956 with people's labels of the other images; 72% of its top 50 are craters. Below the threshold: p<0.05: 0 craters among 145 labelled; p<0.1: 1 craters among 175 labelled; p<0.2: 5 craters among 202 labelled.
+
 ## 7. Degradation (image-based d/D) on synthetic craters
 
 | Case | n | Median |image d/D ÷ true − 1| | Pearson r |
