@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { cumulative, cumulativeBinned, n1, poissonAge, timeFromN1 } from "../js/chronology.js";
+import { cumulative, cumulativeBinned, n1, poissonAge, timeFromN1 } from "../js/core/chronology.js";
 
 const table = readFileSync(new URL("../../data/reference/morgan2025_table1.csv", import.meta.url), "utf8")
   .split("\n")

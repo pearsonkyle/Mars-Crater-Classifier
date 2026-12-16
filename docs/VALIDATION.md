@@ -1,6 +1,6 @@
 # Validation
 
-marscrater 0.1.0, written by `scripts/make_validation.py` on 2026-12-15. Do not edit by hand.
+marscrater 0.2.0, written by `scripts/make_validation.py` on 2026-12-16. Do not edit by hand.
 
 ## 1. Crater retention ages (chronology, production function, Poisson ages)
 
@@ -88,6 +88,30 @@ Counts and model ages, 200 m to 1 km, per tile (human: clustered marks; automati
 | MC11E-K | 34 | 16.9 | 395 (331–465) | 201 (157–253) |
 | MC11E-L | 93 | 47.8 | 1066 (960–1180) | 554 (478–637) |
 
+### 5a. Counts corrected for completeness
+
+The sum of probabilities misses craters the first stage never proposed. Each tile's count is therefore multiplied, bin by bin in diameter (√2 bins), by the ratio of human count to the sum of probabilities on the other eleven tiles: the tile is left out of both the classifier and the correction.
+
+| Range | Tiles | Σp / human (median) | Corrected / human (median) | Range over tiles | Scatter (dex) |
+|---|---|---|---|---|---|
+| 100-400 m | 12 | 0.59 | 1.17 | 0.28–4.15 | 0.28 |
+| 200-800 m | 12 | 0.48 | 0.99 | 0.39–2.68 | 0.24 |
+
+So corrected counts are unbiased on average, but on one 25 km tile they scatter by a factor of about 1.7 (0.24 dex) about the human count, and model ages, which scale nearly with the count, by as much. Figure: `docs/figures/ctx_counts.png`.
+
+### 5b. Matching an expert: the classifier beside six annotators
+
+Craters ≥ 100 m on the four tiles that have an expert's marks and each annotator's own marks. F1 against the expert; count over the expert's count.
+
+| Tile | Annotators' F1 (min–median–max) | Annotators' count ratio (min–max) | Classifier F1 (p ≥ 0.5) | Classifier Σp / expert |
+|---|---|---|---|---|
+| MC11E-D | 0.65–0.76–0.82 | 0.69–1.89 | 0.66 | 0.85 |
+| MC11E-F | 0.75–0.80–0.85 | 0.81–1.15 | 0.66 | 0.61 |
+| MC11E-K | 0.64–0.74–0.90 | 0.54–1.42 | 0.77 | 0.75 |
+| MC11E-L | 0.44–0.66–0.86 | 0.52–1.22 | 0.76 | 0.93 |
+
+On K and L the classifier agrees with the expert as well as the median annotator; on D it equals the weakest annotator and on F it falls below all six. It undercounts on every tile, where single annotators scatter both ways: their counts differ by almost a factor of three on tile D. Figure: `docs/figures/ctx_vs_annotators.png`.
+
 ## 6. Detections and depth on brain coral terrain: HiRISE DTMs
 
 Each detection on the orthoimage is measured in the stereo DTM of the same scene. A bowl is rim-to-floor d/D ≥ 0.03; random circles of the same sizes give the chance level, which is high on brain coral terrain because its cells are closed depressions of crater size. Photoclinometric d/D uses I/F and a sky-light fraction of 0.2 fitted on PSP_001410_2210 (so that scene is not an independent test of the depth scale; ESP_016287_2205 is).
@@ -97,6 +121,8 @@ Each detection on the orthoimage is measured in the stereo DTM of the same scene
 | ESP_016287_2205_RED | 43°, 247° | 0.852 (n=61) | 0.122 | 0.687 (chance 0.073) | 80, 0.604, 0.639 | 0.938 |
 | PSP_001410_2210_RED | 49°, 257° | 0.96 (n=846) | 0.127 | 0.855 (chance 0.058) | 317, 0.58, 0.921 | 0.959 |
 
+The bowl test is a weak test of precision on brain coral terrain: its cells are closed depressions of crater size, and the detector's circles sit on them rather than at random. A direct look disagrees with it: on a 2 × 2 km crop of ESP_016287_2205 the template stage gives 204 circles of score ≥ 0.5 (17 of them ≥ 100 m), where the crater densities of Morgan et al. (2025) Table 1 predict 0 to 2 craters ≥ 100 m; most circles are cells and mounds. The CTX-trained classifier keeps 5 of 622 candidates there: it does not carry over from 12.5 m/pixel CTX to 2 m/pixel HiRISE. Figure: `docs/figures/hirise_example.png`. Counting on HiRISE needs HiRISE labels (the Analyze page's review tool writes them).
+
 ## 7. Degradation (image-based d/D) on synthetic craters
 
 | Case | n | Median |image d/D ÷ true − 1| | Pearson r |
@@ -104,9 +130,16 @@ Each detection on the orthoimage is measured in the stereo DTM of the same scene
 | isolated, known haze | 16 | 1 % | 1.00 |
 | brain-coral texture, albedo and pixel noise | 16 | 2 % | 1.00 |
 
+## 8. Browser port
+
+The Analyze page runs a JavaScript port of the detector, the candidate features and the classifier. `web/test/detect.test.mjs` compares it with the Python package on two synthetic scenes written by `scripts/make_web_reference.py` (one at the native scale, one needing upsampling): templates to 1e-9, every detection's centre and diameter to 1e-6, score to 1e-8, every feature to 1e-7 relative and every probability to 1e-9. Splitting the image into tiles or among workers gives the same detections. The label and TIFF readers are checked against the Python script's sun angles and PIL-written files (`web/test/readers.test.mjs`); the ages against Table 1 (`web/test/chronology.test.mjs`).
+
 ## Not validated
 
 - The grade boundaries (fresh ≥ 75 % and heavy < 50 % of the fresh 1:5 depth) follow the wording of Morgan et al. (2025) but have not been compared with their hand grades (not public).
-- No automatic count has been compared with a hand count on HiRISE images of brain coral terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain.
+- No automatic count has been compared with a hand count on HiRISE images of brain coral terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain. On HiRISE brain coral neither stage is usable for counts yet (section 6).
+- The completeness correction is measured on CTX at 12.5 m/pixel; the Analyze page applies it by diameter in pixels to other images, which assumes completeness depends on resolution only.
+- CTX tiles have no illumination metadata: each tile's sun azimuth is fitted to the marked craters and the incidence assumed to be 55°.
+- DTM d/D below about 30 m rests on few DTM posts (1–2 m spacing) and is biased shallow.
 - Model ages from automatic counts have not been checked against a published age of the same area.
 - Image-based d/D is checked on two DTM scenes only, nearly all of whose craters are heavily degraded; fresh craters are too few there to test the fresh grade.

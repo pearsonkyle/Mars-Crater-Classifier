@@ -15,10 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node --test web/test/*.test.mjs
-      - run: |
-          mkdir -p _site/data
-          cp -r web/index.html web/style.css web/js _site/
-          cp data/reference/morgan2025_table1.csv _site/data/
+      - run: python3 scripts/build_site.py
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
   deploy:

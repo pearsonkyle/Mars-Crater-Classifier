@@ -1,0 +1,29 @@
+.page-tabs { margin: 0; padding: 0 16px; background: var(--bar); }
+.workspace { display: grid; grid-template-columns: 360px 1fr; height: calc(100vh - var(--bar-h) - 41px); }
+.side { overflow-y: auto; border-right: 1px solid var(--line); padding: 8px 14px 40px; background: var(--panel); }
+.side details { border-bottom: 1px solid var(--line); padding: 8px 0 12px; }
+.side summary { cursor: pointer; font-weight: 600; color: var(--strong); padding: 4px 0 8px; }
+.side .grid { grid-template-columns: repeat(3, 1fr); }
+.side .row { margin-top: 8px; }
+label.inline { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+label.inline input[type=number] { width: 70px; min-height: 32px; }
+.viewer { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.toolbar { padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.toolbar button { min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line2); background: none; color: var(--text); cursor: pointer; }
+.toolbar button.on { border-color: var(--accent); color: var(--accent); }
+#view { flex: 1; width: 100%; min-height: 300px; background: #000; touch-action: none; cursor: grab; display: block; }
+.legend { padding: 4px 10px; margin: 0; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid; vertical-align: -2px; }
+.sw-p { border-color: #ffd34d; } .sw-yes { border-color: #4ade80; } .sw-no { border-color: #ff5d6c; } .sw-area { border-color: #5fd4ff; border-radius: 2px; }
+.review { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: start; margin-top: 8px; }
+#zoom { width: 120px; height: 120px; background: #000; border-radius: 6px; }
+.keys button { min-height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); cursor: pointer; font-size: 13px; }
+.keys button.on { border-color: var(--accent); color: var(--accent); }
+.filebtn { display: inline-flex; flex-direction: row; align-items: center; padding: 0 14px; min-height: 40px; border: 1px solid var(--accent); color: var(--accent); border-radius: 6px; cursor: pointer; font-size: 14px; }
+.filebtn input { display: none; }
+#csfd, #age-pdf, #count-pdf { margin-top: 10px; max-width: 1000px; }
+@media (max-width: 860px) {
+  .workspace { grid-template-columns: 1fr; height: auto; }
+  .side { border-right: none; }
+  #view { height: 70vh; }
+}

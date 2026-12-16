@@ -1,0 +1,37 @@
+tile,who,f1,count_over_expert
+MC11E-D,annotator 1,0.816,1.289
+MC11E-D,annotator 2,0.682,0.956
+MC11E-D,annotator 3,0.646,1.889
+MC11E-D,annotator 4,0.711,0.689
+MC11E-D,annotator 5,0.804,1.489
+MC11E-D,annotator 6,0.816,1.289
+MC11E-D,clustered (six annotators),0.682,1.933
+MC11E-D,"classifier, p >= 0.5",0.658,0.622
+MC11E-D,"classifier, sum of p",,0.852
+MC11E-F,annotator 1,0.746,0.81
+MC11E-F,annotator 2,0.767,0.918
+MC11E-F,annotator 3,0.85,0.996
+MC11E-F,annotator 4,0.79,1.147
+MC11E-F,annotator 5,0.816,1.113
+MC11E-F,annotator 6,0.806,0.805
+MC11E-F,clustered (six annotators),0.791,1.398
+MC11E-F,"classifier, p >= 0.5",0.66,0.628
+MC11E-F,"classifier, sum of p",,0.611
+MC11E-K,annotator 1,0.768,1.415
+MC11E-K,annotator 2,0.667,1.049
+MC11E-K,annotator 3,0.901,1.22
+MC11E-K,annotator 4,0.635,0.537
+MC11E-K,annotator 5,0.717,1.244
+MC11E-K,annotator 6,0.765,0.659
+MC11E-K,clustered (six annotators),0.792,1.463
+MC11E-K,"classifier, p >= 0.5",0.765,0.659
+MC11E-K,"classifier, sum of p",,0.752
+MC11E-L,annotator 1,0.675,0.896
+MC11E-L,annotator 2,0.757,0.719
+MC11E-L,annotator 3,0.597,0.578
+MC11E-L,annotator 4,0.635,0.518
+MC11E-L,annotator 5,0.861,0.981
+MC11E-L,annotator 6,0.437,1.217
+MC11E-L,clustered (six annotators),0.769,1.358
+MC11E-L,"classifier, p >= 0.5",0.758,0.968
+MC11E-L,"classifier, sum of p",,0.93

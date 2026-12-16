@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mars-crater-classifier"
-version = "0.1.0"
+version = "0.2.0"
 description = "Automated impact crater counting, degradation grading and crater retention ages for Mars (HiRISE)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,8 +12,8 @@ license = { text = "MIT" }
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
-scripts = ["matplotlib", "glymur", "pillow"]
-dev = ["pytest", "ruff", "craterstats", "matplotlib", "glymur", "pillow"]
+scripts = ["matplotlib", "glymur", "pillow", "tifffile"]
+dev = ["pytest", "ruff", "craterstats", "matplotlib", "glymur", "pillow", "tifffile"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -30,3 +30,4 @@ testpaths = ["tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/make_validation.py" = ["E501"]  # Markdown table rows
+"scripts/make_figures.py" = ["E501"]  # figure titles and labels

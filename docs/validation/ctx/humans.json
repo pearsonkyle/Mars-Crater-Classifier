@@ -1,0 +1,217 @@
+{
+ "d_eval_m": 100.0,
+ "tiles": {
+  "MC11E-D": {
+   "annotator 1": {
+    "precision": 0.724,
+    "recall": 0.933,
+    "f1": 0.816,
+    "count_ratio": 1.289
+   },
+   "annotator 2": {
+    "precision": 0.698,
+    "recall": 0.667,
+    "f1": 0.682,
+    "count_ratio": 0.956
+   },
+   "annotator 3": {
+    "precision": 0.494,
+    "recall": 0.933,
+    "f1": 0.646,
+    "count_ratio": 1.889
+   },
+   "annotator 4": {
+    "precision": 0.871,
+    "recall": 0.6,
+    "f1": 0.711,
+    "count_ratio": 0.689
+   },
+   "annotator 5": {
+    "precision": 0.672,
+    "recall": 1.0,
+    "f1": 0.804,
+    "count_ratio": 1.489
+   },
+   "annotator 6": {
+    "precision": 0.724,
+    "recall": 0.933,
+    "f1": 0.816,
+    "count_ratio": 1.289
+   },
+   "clustered (six annotators)": {
+    "precision": 0.517,
+    "recall": 1.0,
+    "f1": 0.682,
+    "count_ratio": 1.933
+   },
+   "classifier, p >= 0.5": {
+    "precision": 0.857,
+    "recall": 0.533,
+    "f1": 0.658,
+    "count_ratio": 0.622
+   },
+   "classifier, sum of p": {
+    "count_ratio": 0.852
+   }
+  },
+  "MC11E-F": {
+   "annotator 1": {
+    "precision": 0.834,
+    "recall": 0.675,
+    "f1": 0.746,
+    "count_ratio": 0.81
+   },
+   "annotator 2": {
+    "precision": 0.802,
+    "recall": 0.736,
+    "f1": 0.767,
+    "count_ratio": 0.918
+   },
+   "annotator 3": {
+    "precision": 0.852,
+    "recall": 0.848,
+    "f1": 0.85,
+    "count_ratio": 0.996
+   },
+   "annotator 4": {
+    "precision": 0.74,
+    "recall": 0.848,
+    "f1": 0.79,
+    "count_ratio": 1.147
+   },
+   "annotator 5": {
+    "precision": 0.774,
+    "recall": 0.861,
+    "f1": 0.816,
+    "count_ratio": 1.113
+   },
+   "annotator 6": {
+    "precision": 0.903,
+    "recall": 0.727,
+    "f1": 0.806,
+    "count_ratio": 0.805
+   },
+   "clustered (six annotators)": {
+    "precision": 0.678,
+    "recall": 0.948,
+    "f1": 0.791,
+    "count_ratio": 1.398
+   },
+   "classifier, p >= 0.5": {
+    "precision": 0.855,
+    "recall": 0.537,
+    "f1": 0.66,
+    "count_ratio": 0.628
+   },
+   "classifier, sum of p": {
+    "count_ratio": 0.611
+   }
+  },
+  "MC11E-K": {
+   "annotator 1": {
+    "precision": 0.655,
+    "recall": 0.927,
+    "f1": 0.768,
+    "count_ratio": 1.415
+   },
+   "annotator 2": {
+    "precision": 0.651,
+    "recall": 0.683,
+    "f1": 0.667,
+    "count_ratio": 1.049
+   },
+   "annotator 3": {
+    "precision": 0.82,
+    "recall": 1.0,
+    "f1": 0.901,
+    "count_ratio": 1.22
+   },
+   "annotator 4": {
+    "precision": 0.909,
+    "recall": 0.488,
+    "f1": 0.635,
+    "count_ratio": 0.537
+   },
+   "annotator 5": {
+    "precision": 0.647,
+    "recall": 0.805,
+    "f1": 0.717,
+    "count_ratio": 1.244
+   },
+   "annotator 6": {
+    "precision": 0.963,
+    "recall": 0.634,
+    "f1": 0.765,
+    "count_ratio": 0.659
+   },
+   "clustered (six annotators)": {
+    "precision": 0.667,
+    "recall": 0.976,
+    "f1": 0.792,
+    "count_ratio": 1.463
+   },
+   "classifier, p >= 0.5": {
+    "precision": 0.963,
+    "recall": 0.634,
+    "f1": 0.765,
+    "count_ratio": 0.659
+   },
+   "classifier, sum of p": {
+    "count_ratio": 0.752
+   }
+  },
+  "MC11E-L": {
+   "annotator 1": {
+    "precision": 0.714,
+    "recall": 0.64,
+    "f1": 0.675,
+    "count_ratio": 0.896
+   },
+   "annotator 2": {
+    "precision": 0.905,
+    "recall": 0.65,
+    "f1": 0.757,
+    "count_ratio": 0.719
+   },
+   "annotator 3": {
+    "precision": 0.815,
+    "recall": 0.471,
+    "f1": 0.597,
+    "count_ratio": 0.578
+   },
+   "annotator 4": {
+    "precision": 0.93,
+    "recall": 0.482,
+    "f1": 0.635,
+    "count_ratio": 0.518
+   },
+   "annotator 5": {
+    "precision": 0.87,
+    "recall": 0.853,
+    "f1": 0.861,
+    "count_ratio": 0.981
+   },
+   "annotator 6": {
+    "precision": 0.398,
+    "recall": 0.484,
+    "f1": 0.437,
+    "count_ratio": 1.217
+   },
+   "clustered (six annotators)": {
+    "precision": 0.667,
+    "recall": 0.906,
+    "f1": 0.769,
+    "count_ratio": 1.358
+   },
+   "classifier, p >= 0.5": {
+    "precision": 0.771,
+    "recall": 0.746,
+    "f1": 0.758,
+    "count_ratio": 0.968
+   },
+   "classifier, sum of p": {
+    "count_ratio": 0.93
+   }
+  }
+ }
+}

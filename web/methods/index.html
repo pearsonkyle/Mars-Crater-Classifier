@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methods, validation and training · Mars Crater Classifier</title>
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+<header id="sitebar" data-active="methods" data-root="../"></header>
+<main class="page">
+  <h1>Methods</h1>
+  <p class="lede">What each part computes, how it was checked against an independent reference, how the classifier was trained,
+    and what has not been validated. The same code runs in Python (<code>src/marscrater</code>) and in this site
+    (<code>web/js/core</code>); the browser port is tested against Python to 1e-6.</p>
+  <div class="tabs" role="tablist">
+    <button data-tab="methods" role="tab">Methods</button>
+    <button data-tab="validation" role="tab">Validation</button>
+    <button data-tab="training" role="tab">Training</button>
+    <button data-tab="references" role="tab">References</button>
+    <button data-tab="cite" role="tab">How to cite</button>
+  </div>
+
+  <section id="tab-methods">
+    <h2>1. Crater templates</h2>
+    <p>A fresh simple crater is a paraboloid bowl of depth 0.2 D below a rim 0.04 D high, with an ejecta blanket falling
+      as (r/R)<sup>−3</sup> (Pike 1977; Melosh 1989). Degradation is linear topographic diffusion, ∂z/∂t = κ∇²z, solved exactly
+      in Fourier space for κt/D² = 0, 0.004, 0.01, 0.02 and 0.035 (Fassett &amp; Thomson 2014). Each template is the
+      Lambertian shading of that topography under the image's own sun, with cast shadows, block-averaged from a 4× finer grid,
+      then made zero-mean and unit-norm.</p>
+    <h2>2. Detection</h2>
+    <p>Templates of radius 5 to 10 pixels (quarter-octave steps) are correlated with an image pyramid (block means up,
+      bilinear up to 4× finer down), so each octave of crater size is searched at its own resolution. The score is the
+      normalised cross-correlation (−1 to 1); the template amplitude over the pixel noise (from the median absolute difference
+      of neighbouring pixels) is the signal-to-noise ratio, which must reach a minimum. Local maxima of similar size
+      overlapping by half a radius are suppressed, then each survivor's centre and diameter are refined in 1/16-octave steps
+      with the fresher templates only: diffused templates match larger craters almost as well, so size and degradation are
+      degenerate in the correlation.</p>
+    <h2>3. Second stage: crater probability</h2>
+    <p>Each candidate is described by 43 numbers: its correlation with each template at its own scale, its SNR, its size in
+      pixels, and the brightness in four rings and eight sectors, rotated so sector 0 faces the sun and scaled by the ground
+      around the crater, plus four contrasts. A gradient-boosted tree classifier (scikit-learn's HistGradientBoosting) turns
+      them into a probability. The sum of probabilities is the expected number of craters.</p>
+    <h2>4. Completeness</h2>
+    <p>The first stage never proposes some craters, so the sum of probabilities undercounts. On the CTX benchmark the ratio of
+      the human count to the sum of probabilities, per √2 bin of diameter in pixels, is the completeness correction
+      (Training). It is unbiased on average on tiles left out, with a tile-to-tile scatter given in Validation.</p>
+    <h2>5. Degradation from one image</h2>
+    <p>Depth-to-diameter comes from photoclinometry along the sun line: I/F is converted to slope with a Lambertian law and a
+      sky-light fraction, integrated, and fitted with diffused crater profiles. Grades follow Morgan et al. (2025): heavily
+      degraded below half the fresh 1:5 depth, fresh above three quarters. (Python only for now.)</p>
+    <h2>6. Size-frequency distributions and ages</h2>
+    <p>Cumulative densities in CraterStats' pseudo-log bins. Isochrons: the Hartmann &amp; Daubar (2016) production function
+      (tabular, root-2 bins) with the Michael (2013) chronology, N(1 km) = a(e<sup>bt</sup> − 1) + ct with a = 3.79×10⁻¹⁴,
+      b = 6.93, c = 5.84×10⁻⁴. A model age is the Poisson likelihood of n craters between D<sub>min</sub> and D<sub>max</sub>
+      on area A (Michael et al. 2016): its median and 16 to 84 % range.</p>
+    <h2>Conventions</h2>
+    <p>Image rows run south, columns east. Sun azimuth points toward the sun, clockwise from north; for HiRISE and other
+      map-projected PDS products it is (SUB_SOLAR_AZIMUTH − NORTH_AZIMUTH) mod 360. Diameters in metres in the detector,
+      km in the size-frequency distributions.</p>
+  </section>
+
+  <section id="tab-validation" hidden>
+    <p class="hint">Numbers here are read from the files the benchmark scripts write; the full report, with what is not
+      validated, is <a href="https://github.com/pearsonkyle/Mars-Crater-Classifier/blob/main/docs/VALIDATION.md">VALIDATION.md</a>.</p>
+    <h2>Ages: Morgan et al. (2025) Table 1</h2>
+    <figure><img src="../figures/table1_ages.png" alt="Published against recomputed ages" loading="lazy">
+      <figcaption>All 22 published ages recomputed from their counts, diameter ranges and areas. The production and chronology
+        functions also match CraterStats (G. Michael, BSD-3) to 1e-9.</figcaption></figure>
+    <h2>Detection on CTX: twelve tiles marked by six people</h2>
+    <div id="val-ctx"></div>
+    <figure><img src="../figures/ctx_precision_recall.png" alt="Precision and recall" loading="lazy">
+      <figcaption>Precision against recall for craters ≥ 100 m, each tile scored by a classifier trained on the other eleven
+        (Francis et al. 2020 catalogue, 12.5 m/pixel).</figcaption></figure>
+    <figure><img src="../figures/ctx_calibration.png" alt="Calibration" loading="lazy">
+      <figcaption>Of the candidates given probability p, about a fraction p are marked craters: the probability can be summed into an expected count.</figcaption></figure>
+    <figure><img src="../figures/ctx_counts.png" alt="Automatic and human counts" loading="lazy">
+      <figcaption>Per tile, automatic counts before and after the completeness correction against the human count. The
+        correction comes from the other eleven tiles.</figcaption></figure>
+    <figure><img src="../figures/ctx_vs_annotators.png" alt="Classifier and annotators against an expert" loading="lazy">
+      <figcaption>Can it count like a person? F1 against an expert's marks for each of six annotators and for the classifier.</figcaption></figure>
+    <figure><img src="../figures/ctx_example_tile.png" alt="Example CTX tile" loading="lazy">
+      <figcaption>A tile the classifier never saw: the expert's craters and the classifier's.</figcaption></figure>
+    <h2>Brain coral terrain in HiRISE</h2>
+    <figure><img src="../figures/hirise_depth_ratio.png" alt="Depth from the image against the DTM" loading="lazy">
+      <figcaption>Depth-to-diameter from one image against HiRISE stereo topography. The sky-light fraction was fitted on
+        PSP_001410_2210; ESP_016287_2205 is the independent test.</figcaption></figure>
+    <figure><img src="../figures/hirise_example.png" alt="Detections on HiRISE brain coral terrain" loading="lazy">
+      <figcaption>Not yet usable for counts on HiRISE: the template stage alone (left) marks brain coral cells and mounds as
+        craters, and the CTX-trained classifier (right) rejects nearly everything, real craters included. Labels of HiRISE
+        craters, made with the Analyze page, are the next step.</figcaption></figure>
+    <h2>Browser port</h2>
+    <p>The page's detector, features and classifier equal the Python package's on two synthetic scenes: every detection to
+      1e-6 in position and size, every probability to 1e-9 (<code>web/test/detect.test.mjs</code>).</p>
+  </section>
+
+  <section id="tab-training" hidden>
+    <h2>Data</h2>
+    <p>Francis et al. (2020), <i>A Multi-Annotator Survey of Sub-km Craters on Mars</i>: twelve 2000 × 2000 tiles of the iMars
+      CTX mosaic at 12.5 m/pixel (MC-11 East), each crater marked by six annotators and the marks clustered; four tiles also
+      by an expert (CC BY 4.0). The mosaic has no illumination metadata: each tile's sun azimuth is fitted to its marked
+      craters and the incidence taken as 55°.</p>
+    <h2>Model</h2>
+    <div id="train-model"></div>
+    <h2>Completeness table</h2>
+    <p class="hint">Human count over the sum of leave-one-tile-out probabilities, all twelve tiles, by diameter in pixels.
+      The Analyze page applies it at the image's own pixel scale.</p>
+    <div id="train-completeness"></div>
+    <h2>Per tile, leaving it out</h2>
+    <div id="train-tiles"></div>
+    <h2>Reproduce</h2>
+    <pre class="mono small">git clone --depth 1 https://github.com/aliFrancis/mars-crater-catalogue data/cache/mcc
+pip install -e ".[dev]" scikit-learn
+python scripts/ctx_benchmark.py candidates data/cache/mcc --workers 4   # stage 1 + features, about 30 min
+python scripts/ctx_benchmark.py train data/cache/mcc                   # leave one tile out, completeness
+python scripts/ctx_benchmark.py humans data/cache/mcc                  # annotators against the expert
+python scripts/ctx_benchmark.py export                                 # web/models/ctx_stage2.json
+python scripts/make_figures.py && python scripts/make_validation.py</pre>
+    <h2>Adding your labels</h2>
+    <p>The Analyze page's review step writes a CSV of your decisions (crater or not, grade, drawn craters) with the image's
+      scale and sun. Those files, with their images, are the HiRISE training set this classifier still lacks; send them
+      with the image's product ID (an issue or pull request on the repository) to have them included and credited.</p>
+  </section>
+
+  <section id="tab-references" hidden>
+    <ol class="refs">
+      <li>Arvidson, R. E. et al. (1979), Standard techniques for presentation and analysis of crater size-frequency data, Icarus 37, 467–474.</li>
+      <li>Fassett, C. I. &amp; Thomson, B. J. (2014), Crater degradation on the lunar maria: topographic diffusion and the rate of erosion on the Moon, JGR Planets 119, 2255–2271.</li>
+      <li>Francis, A. et al. (2020), A Multi-Annotator Survey of Sub-km Craters on Mars, Data 5, 70. Data: github.com/aliFrancis/mars-crater-catalogue (CC BY 4.0).</li>
+      <li>Hartmann, W. K. (2005), Martian cratering 8: Isochron refinement and the chronology of Mars, Icarus 174, 294–320.</li>
+      <li>Hartmann, W. K. &amp; Daubar, I. J. (2016), Martian cratering 11: Utilizing decameter scale crater populations to study Martian history, Meteoritics &amp; Planetary Science 52, 493–510.</li>
+      <li>McEwen, A. S. et al. (2007), Mars Reconnaissance Orbiter's High Resolution Imaging Science Experiment (HiRISE), JGR 112, E05S02.</li>
+      <li>Melosh, H. J. (1989), Impact Cratering: A Geologic Process, Oxford University Press.</li>
+      <li>Michael, G. G. (2013), Planetary surface dating from crater size–frequency distribution measurements: multiple resurfacing episodes and differential isochron fitting, Icarus 226, 885–890.</li>
+      <li>Michael, G. G., Kneissl, T. &amp; Neesemann, A. (2016), Planetary surface dating from crater size-frequency distribution measurements: Poisson timing analysis, Icarus 277, 279–285. Code: github.com/ggmichael/craterstats (BSD-3).</li>
+      <li>Morgan, A. M., Noe Dobrea, E. Z., Pearson, K. A. &amp; Altinok, A. (2025), Crater Retention Timescales of Brain Coral Terrain Record Past Climatic Change on Mars, PSJ 6, 200.</li>
+      <li>Pike, R. J. (1977), Size-dependence in the shape of fresh impact craters on the Moon, in Impact and Explosion Cratering, 489–509.</li>
+      <li>OpenJPEG (BSD-2) compiled to WebAssembly by @cornerstonejs/codec-openjpeg (MIT): reading JPEG 2000 in the browser.</li>
+    </ol>
+  </section>
+
+  <section id="tab-cite" hidden>
+    <p>For the ages and the brain coral crater counts, cite Morgan et al. (2025), PSJ 6, 200. For this software, cite the
+      repository, <a href="https://github.com/pearsonkyle/Mars-Crater-Classifier">github.com/pearsonkyle/Mars-Crater-Classifier</a>,
+      with the version (<span id="version">0.2.0</span>). The CTX training data: Francis et al. (2020). HiRISE images: NASA/JPL/University of Arizona.</p>
+  </section>
+</main>
+<script type="module" src="../js/methods.js"></script>
+</body>
+</html>

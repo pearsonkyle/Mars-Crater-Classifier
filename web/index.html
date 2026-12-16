@@ -3,73 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mars Crater Classifier: crater counts and model ages</title>
-<link rel="stylesheet" href="style.css">
+<title>Mars Crater Classifier: crater ages of brain coral terrain</title>
+<meta name="description" content="Crater counts, degradation and model ages for brain coral terrain on Mars, in your browser, with every method validated.">
+<link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<header>
-  <h1>Mars Crater Classifier</h1>
-  <p>Crater counts to model ages for Mars, in your browser. The same code as the
-    <a href="https://github.com/pearsonkyle/mars-crater-classifier">Python package</a>, checked against
-    the published ages of <a href="https://doi.org/10.3847/PSJ/adf1aa">Morgan et al. (2025)</a>.</p>
-</header>
+<header id="sitebar" data-active="explore" data-root="./"></header>
+<main class="page">
+  <h1>How old is brain coral terrain?</h1>
+  <p class="lede">Brain coral terrain is the labyrinth of ridges and troughs on the ice-rich mantles of Mars's
+    mid-latitudes. Its craters date it: Morgan et al. (2025) counted the craters on 6,602 km² of it in 158 HiRISE
+    images and graded each one fresh, partly or heavily degraded. This site reproduces their ages, shows what an
+    automatic crater counter can and cannot do on the same kind of images, and lets you count and date your own.</p>
 
-<main>
-<section id="age">
-  <h2>Model age from a count</h2>
-  <p class="hint">Number of craters with D<sub>min</sub> ≤ D &lt; D<sub>max</sub> on an area. Hartmann &amp; Daubar (2016)
-    production function, Michael (2013) chronology, Poisson ages (Michael et al. 2016).</p>
-  <form id="age-form" class="grid">
-    <label>Craters, n <input id="n" type="number" inputmode="numeric" min="0" step="1" value="104" required></label>
-    <label>D min (m) <input id="dmin" type="number" inputmode="decimal" min="1" step="any" value="50" required></label>
-    <label>D max (m) <input id="dmax" type="number" inputmode="decimal" min="1" step="any" value="150" required></label>
-    <label>Area (km²) <input id="area" type="number" inputmode="decimal" min="0.001" step="any" value="3665" required></label>
-    <button type="submit">Compute age</button>
-  </form>
-  <label class="preset">Or load a row of Morgan et al. (2025) Table 1
-    <select id="preset"><option value="">Choose a row…</option></select>
-  </label>
-  <p id="age-out" class="result" aria-live="polite"></p>
-  <canvas id="pdf" width="900" height="260" aria-label="Probability of the model age"></canvas>
-</section>
+  <h2>The published ages</h2>
+  <p class="hint">Each point is one fit of Morgan et al. (2025) Table 1, by region and landform (CCF: concentric crater fill;
+    LDA: lobate debris apron; LVF: lineated valley fill). Choose a point for its count and its age probability.</p>
+  <canvas id="ages" class="plot" width="1800" height="1000" aria-label="Model ages of Morgan et al. 2025 Table 1"></canvas>
+  <p id="pick-out" class="result" aria-live="polite"></p>
+  <canvas id="pick-pdf" class="plot" width="1800" height="500" hidden aria-label="Probability of the chosen model age"></canvas>
 
-<section id="csfd">
-  <h2>Your own count: size-frequency distribution</h2>
-  <p class="hint">A CSV or text file with one crater diameter in metres per line (a header line is skipped),
-    and the counting area. The file stays in your browser.</p>
-  <div class="grid">
-    <label>Diameters file <input id="file" type="file" accept=".csv,.txt"></label>
-    <label>Area (km²) <input id="csfd-area" type="number" inputmode="decimal" min="0.001" step="any" value="100"></label>
-    <label>Fit D min (m) <input id="fit-min" type="number" inputmode="decimal" min="1" step="any" value="100"></label>
-    <label>Fit D max (m) <input id="fit-max" type="number" inputmode="decimal" min="1" step="any" value="500"></label>
+  <div class="cards">
+    <div class="card"><h3>Fresh craters: a few Ma</h3><p>Fresh craters under about 150 m give 2.6 to 4.6 Ma in every region:
+      small craters were removed until a few million years ago.</p></div>
+    <div class="card"><h3>Fresh and partly degraded: 13 to 140 Ma</h3><p>Craters that kept a rim but lost depth record tens of
+      millions of years of modification, older at larger sizes.</p></div>
+    <div class="card"><h3>All craters: 30 to 270 Ma</h3><p>Counting heavily degraded craters too dates the surfaces to
+      tens to hundreds of millions of years; the Arcadia plains reach 1 Ga at 400 to 700 m.</p></div>
   </div>
-  <p id="csfd-out" class="result" aria-live="polite"></p>
-  <canvas id="cum" width="900" height="520" aria-label="Cumulative crater size-frequency distribution"></canvas>
-</section>
+  <p class="small">The three populations together are the paper's argument: the terrain is old, and its small craters were erased
+    in climate-driven episodes. Every age above is recomputed here from the published counts within 4 % (Methods, Validation).</p>
 
-<section id="validation">
-  <h2>Validation</h2>
-  <ul>
-    <li>Ages: all 22 ages of Morgan et al. (2025) Table 1 are recomputed from their counts to within 4 %.
-      This page's code is tested against that table and against the Python package to 1e-6 (<code>web/test/</code>).</li>
-    <li>Production and chronology functions match CraterStats (G. Michael, BSD-3) to 1e-9.</li>
-    <li>Detector and degradation grades: see <a href="https://github.com/pearsonkyle/mars-crater-classifier/blob/main/docs/VALIDATION.md">VALIDATION.md</a>
-      (synthetic craters, the CTX catalogue of Francis et al. 2020, HiRISE DTMs), including what is not validated.</li>
-  </ul>
-</section>
+  <h2>Automatic counting: where it stands</h2>
+  <div class="cards" id="status">
+    <div class="card"><h3>CTX, 12.5 m/pixel</h3><p id="st-ctx">Loading…</p></div>
+    <div class="card"><h3>Against six human counters</h3><p id="st-humans">Loading…</p></div>
+    <div class="card"><h3>HiRISE brain coral</h3><p>Not yet. The template stage marks brain coral cells as craters, and the
+      CTX-trained classifier does not carry over. HiRISE labels are needed: the Analyze page collects them.</p></div>
+  </div>
 
-<section id="references">
-  <h2>References</h2>
-  <ol>
-    <li>Hartmann, W. K. &amp; Daubar, I. J. (2016), Martian cratering 11, Meteoritics &amp; Planetary Science 52, 493–510.</li>
-    <li>Hartmann, W. K. (2005), Martian cratering 8: Isochron refinement and the chronology of Mars, Icarus 174, 294–320.</li>
-    <li>Michael, G. G. (2013), Planetary surface dating from crater size–frequency distribution measurements: multiple resurfacing episodes and differential isochron fitting, Icarus 226, 885–890.</li>
-    <li>Michael, G. G., Kneissl, T. &amp; Neesemann, A. (2016), Poisson timing analysis, Icarus 277, 279–285.</li>
-    <li>Morgan, A. M., Noe Dobrea, E. Z., Pearson, K. A. &amp; Altinok, A. (2025), Crater Retention Timescales of Brain Coral Terrain Record Past Climatic Change on Mars, PSJ 6, 200.</li>
-    <li>Francis, A. et al. (2020), A Multi-Annotator Survey of Sub-km Craters on Mars, Data 5, 70.</li>
-  </ol>
-</section>
+  <h2>Use it</h2>
+  <div class="cards">
+    <a class="card" href="analyze/#image"><h3>Count craters in your image →</h3><p>CTX or HiRISE (PNG, TIFF, JPEG 2000 with PDS labels):
+      detection, review and labelling, a count area, an age diagram. Nothing leaves your browser.</p></a>
+    <a class="card" href="analyze/#count"><h3>Age from a count →</h3><p>n craters between two diameters on an area:
+      the Poisson model age, with the rows of Table 1 as examples.</p></a>
+    <a class="card" href="methods/"><h3>Methods and validation →</h3><p>The models and their equations, every check against
+      an independent reference, how the classifier is trained, and what is not validated.</p></a>
+  </div>
 </main>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/explore.js"></script>
 </body>
 </html>

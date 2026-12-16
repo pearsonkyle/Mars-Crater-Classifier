@@ -1,0 +1,11 @@
+labels,bin,n,true_fraction
+clustered,0.0-0.2,11527,0.025
+clustered,0.2-0.4,472,0.263
+clustered,0.4-0.6,313,0.425
+clustered,0.6-0.8,360,0.589
+clustered,0.8-1.0,1234,0.898
+expert,0.0-0.2,3756,0.008
+expert,0.2-0.4,94,0.213
+expert,0.4-0.6,56,0.375
+expert,0.6-0.8,83,0.47
+expert,0.8-1.0,544,0.871

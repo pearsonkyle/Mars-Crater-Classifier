@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyze: craters in your own images · Mars Crater Classifier</title>
+<link rel="stylesheet" href="../css/site.css">
+<link rel="stylesheet" href="analyze.css">
+</head>
+<body>
+<header id="sitebar" data-active="analyze" data-root="../"></header>
+<div class="tabs page-tabs" role="tablist">
+  <button data-tab="image" role="tab">Image</button>
+  <button data-tab="age" role="tab">Age diagram</button>
+  <button data-tab="count" role="tab">Age from a count</button>
+</div>
+
+<section id="tab-image" class="workspace">
+  <aside class="side">
+    <details open id="step-image">
+      <summary>1 · Image</summary>
+      <p class="hint">A CTX or HiRISE image, map-projected, north up: PNG, JPEG, TIFF (uncompressed) or JPEG 2000 (.JP2). Add its PDS labels (.LBL) to fill the scale and the sun. Files stay in your browser.</p>
+      <label>Image <input id="file-image" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.tif,.tiff,.jp2,.j2k"></label>
+      <label>Labels, optional <input id="file-labels" type="file" accept=".lbl,.LBL,.txt" multiple></label>
+      <div class="row"><button class="secondary" id="load-example" type="button">Load the example (HiRISE, 40°N 15.5°E)</button></div>
+      <p id="image-out" class="small" aria-live="polite"></p>
+    </details>
+    <details open id="step-geometry">
+      <summary>2 · Scale and sun</summary>
+      <div class="grid">
+        <label>Pixel scale (m) <input id="pixel" type="number" inputmode="decimal" min="0.01" max="1000" step="any"></label>
+        <label>Sun incidence (°) <input id="incidence" type="number" inputmode="decimal" min="0" max="85" step="any" value="55"></label>
+        <label>Sun azimuth (°) <input id="azimuth" type="number" inputmode="decimal" min="0" max="360" step="any" value="270"></label>
+      </div>
+      <p class="hint small">Azimuth points toward the sun, clockwise from north (270: lit from the left). The arrow on the image shows it: inner crater walls facing it are bright.</p>
+    </details>
+    <details open id="step-detect">
+      <summary>3 · Detect</summary>
+      <div class="grid">
+        <label>D min (m) <input id="dmin" type="number" inputmode="decimal" min="0.1" step="any"></label>
+        <label>D max (m) <input id="dmax" type="number" inputmode="decimal" min="0.1" step="any"></label>
+        <label>Score cut <input id="threshold" type="number" inputmode="decimal" min="0" max="0.95" step="0.05" value="0.3"></label>
+      </div>
+      <div class="row">
+        <label class="inline"><input type="radio" name="where" value="view" checked> In the view</label>
+        <label class="inline"><input type="radio" name="where" value="area"> In the count area</label>
+        <label class="inline"><input type="radio" name="where" value="all"> Whole image</label>
+      </div>
+      <div class="row"><button class="primary" id="run" type="button" disabled>Detect craters</button></div>
+      <progress id="progress" value="0" max="1" hidden></progress>
+      <p id="detect-out" class="small" aria-live="polite"></p>
+    </details>
+    <details open id="step-review">
+      <summary>4 · Review and label</summary>
+      <p class="hint small">Most uncertain candidates first: your answers there teach the classifier most.
+        <kbd>Y</kbd> crater, <kbd>N</kbd> not a crater, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> fresh, moderate, heavy (also marks it a crater),
+        <kbd>→</kbd> skip, <kbd>←</kbd> back. Draw a missed crater with the circle tool (drag from its centre to its rim).</p>
+      <label>Order <select id="order">
+        <option value="uncertain">Most uncertain first</option>
+        <option value="probability">Most probable first</option>
+        <option value="size">Largest first</option>
+        <option value="unlabelled">Unlabelled only, by uncertainty</option>
+      </select></label>
+      <div class="review">
+        <canvas id="zoom" width="240" height="240" aria-label="The candidate, enlarged"></canvas>
+        <div>
+          <p id="cand-info" class="small mono"></p>
+          <div class="row keys">
+            <button type="button" data-label="crater">Crater <kbd>Y</kbd></button>
+            <button type="button" data-label="not">Not <kbd>N</kbd></button>
+          </div>
+          <div class="row keys">
+            <button type="button" data-grade="fresh">Fresh <kbd>1</kbd></button>
+            <button type="button" data-grade="moderate">Moderate <kbd>2</kbd></button>
+            <button type="button" data-grade="heavy">Heavy <kbd>3</kbd></button>
+          </div>
+          <div class="row keys">
+            <button type="button" id="prev">← Back</button>
+            <button type="button" id="next">Skip →</button>
+          </div>
+        </div>
+      </div>
+      <p id="label-stats" class="small"></p>
+      <div class="row">
+        <button class="secondary" id="export-labels" type="button">Export labels (CSV)</button>
+        <label class="filebtn secondary">Import labels <input id="import-labels" type="file" accept=".csv"></label>
+      </div>
+    </details>
+    <details open id="step-area">
+      <summary>5 · Count area</summary>
+      <p class="hint small">Outline the surface to date with the polygon tool (click the corners, double-click to close). Only craters centred inside count. Without an outline, the whole image counts.</p>
+      <p id="area-out" class="small"></p>
+      <div class="row"><button class="secondary" id="clear-area" type="button">Clear outline</button>
+        <button class="primary" id="to-age" type="button">Age diagram →</button></div>
+    </details>
+  </aside>
+  <div class="viewer">
+    <div class="toolbar row" role="toolbar" aria-label="Viewer tools">
+      <button type="button" data-tool="pan" class="tool on" title="Drag to move, wheel to zoom">Move</button>
+      <button type="button" data-tool="circle" class="tool" title="Drag from a crater's centre to its rim">Circle</button>
+      <button type="button" data-tool="polygon" class="tool" title="Click the corners, double-click to close">Outline area</button>
+      <button type="button" id="fit" title="Whole image in view">Fit</button>
+      <label class="inline small">Show p ≥ <input id="pmin" type="number" min="0" max="1" step="0.05" value="0.5"></label>
+      <span id="cursor" class="small mono"></span>
+    </div>
+    <canvas id="view" aria-label="The image with candidate craters"></canvas>
+    <p class="small legend"><span class="sw sw-p"></span> candidate, colour by probability ·
+      <span class="sw sw-yes"></span> your crater · <span class="sw sw-no"></span> not a crater · <span class="sw sw-area"></span> count area</p>
+  </div>
+</section>
+
+<section id="tab-age" class="page" hidden>
+  <h1>Age diagram</h1>
+  <p class="lede">The cumulative crater size-frequency distribution of the count area, with isochrons of the
+    Hartmann &amp; Daubar (2016) production function and the Michael (2013) chronology, and the Poisson model age
+    (Michael et al. 2016) fitted between the two diameters you choose: the same functions as CraterStats.</p>
+  <div class="grid">
+    <label>Craters <select id="age-source">
+      <option value="labels">Your labelled craters</option>
+      <option value="auto">Automatic: probability-weighted, your labels where given</option>
+      <option value="corrected">Automatic, corrected for completeness</option>
+      <option value="file">A file of diameters</option>
+    </select></label>
+    <label>Degradation <select id="age-grade">
+      <option value="all">All</option>
+      <option value="fresh+moderate">Fresh and moderate (your grades)</option>
+      <option value="fresh">Fresh (your grades)</option>
+    </select></label>
+    <label>Fit D min (m) <input id="fit-min" type="number" inputmode="decimal" min="0.1" step="any" value="100"></label>
+    <label>Fit D max (m) <input id="fit-max" type="number" inputmode="decimal" min="0.1" step="any" value="500"></label>
+    <label id="area-label">Area (km²) <input id="age-area" type="number" inputmode="decimal" min="0.0001" step="any"></label>
+  </div>
+  <div id="file-row" class="row" hidden><label>Diameters file (one diameter in metres per line) <input id="file-diam" type="file" accept=".csv,.txt,.diam"></label></div>
+  <p id="age-out" class="result" aria-live="polite"></p>
+  <p id="age-note" class="small"></p>
+  <canvas id="csfd" class="plot" width="1800" height="1150" aria-label="Cumulative crater size-frequency distribution with isochrons"></canvas>
+  <canvas id="age-pdf" class="plot" width="1800" height="560" aria-label="Probability of the model age"></canvas>
+  <div class="row">
+    <button class="secondary" id="save-csfd" type="button">Save figure (PNG)</button>
+    <button class="secondary" id="save-diam" type="button">Craters as CraterStats .diam</button>
+    <button class="secondary" id="save-csv" type="button">Plotted points (CSV)</button>
+  </div>
+</section>
+
+<section id="tab-count" class="page" hidden>
+  <h1>Age from a count</h1>
+  <p class="lede">The model age of n craters with D<sub>min</sub> ≤ D &lt; D<sub>max</sub> on an area. Choose a row of
+    Morgan et al. (2025) Table 1 to see its published count; this page gives back its published age (checked for all 22 rows).</p>
+  <form id="count-form" class="grid">
+    <label>Craters, n <input id="n" type="number" inputmode="numeric" min="0" step="1" value="104" required></label>
+    <label>D min (m) <input id="c-dmin" type="number" inputmode="decimal" min="1" step="any" value="50" required></label>
+    <label>D max (m) <input id="c-dmax" type="number" inputmode="decimal" min="1" step="any" value="150" required></label>
+    <label>Area (km²) <input id="c-area" type="number" inputmode="decimal" min="0.001" step="any" value="3665" required></label>
+    <button class="primary" type="submit">Compute age</button>
+  </form>
+  <label style="margin-top:12px;max-width:560px">Morgan et al. (2025) Table 1 <select id="preset"><option value="">Choose a row…</option></select></label>
+  <p id="count-out" class="result" aria-live="polite"></p>
+  <canvas id="count-pdf" class="plot" width="1800" height="560" aria-label="Probability of the model age"></canvas>
+</section>
+<script type="module" src="../js/analyze/main.js"></script>
+</body>
+</html>

@@ -179,6 +179,79 @@ def ctx_section() -> list[str]:
     return out
 
 
+def completeness_section() -> list[str]:
+    path = DOCS / "validation/ctx/benchmark.json"
+    b = json.loads(path.read_text()) if path.exists() else {}
+    c = b.get("completeness")
+    if not c:
+        return ["Not run yet (`scripts/ctx_benchmark.py train`)."]
+    out = [
+        "The sum of probabilities misses craters the first stage never proposed. Each tile's count is"
+        " therefore multiplied, bin by bin in diameter (√2 bins), by the ratio of human count to the sum"
+        " of probabilities on the other eleven tiles: the tile is left out of both the classifier and"
+        " the correction.",
+        "",
+        "| Range | Tiles | Σp / human (median) | Corrected / human (median) | Range over tiles | Scatter (dex) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for key in ("100-400 m", "200-800 m"):
+        r = c[key]
+        out.append(
+            f"| {key} | {r['tiles']} | {r['median_raw_over_human']:.2f} | {r['median_corrected_over_human']:.2f} |"
+            f" {r['range_corrected_over_human'][0]:.2f}–{r['range_corrected_over_human'][1]:.2f} | {r['scatter_corrected_log10']:.2f} |"
+        )
+    out += [
+        "",
+        "So corrected counts are unbiased on average, but on one 25 km tile they scatter by a factor of"
+        " about 1.7 (0.24 dex) about the human count, and model ages, which scale nearly with the count,"
+        " by as much. Figure: `docs/figures/ctx_counts.png`.",
+    ]
+    return out
+
+
+def humans_section() -> list[str]:
+    path = DOCS / "validation/ctx/humans.json"
+    if not path.exists():
+        return ["Not run yet (`scripts/ctx_benchmark.py humans`)."]
+    h = json.loads(path.read_text())
+    out = [
+        f"Craters ≥ {h['d_eval_m']:g} m on the four tiles that have an expert's marks and each annotator's own marks."
+        " F1 against the expert; count over the expert's count.",
+        "",
+        "| Tile | Annotators' F1 (min–median–max) | Annotators' count ratio (min–max) | Classifier F1 (p ≥ 0.5) | Classifier Σp / expert |",
+        "|---|---|---|---|---|",
+    ]
+    for t, v in h["tiles"].items():
+        f = sorted(x["f1"] for k, x in v.items() if k.startswith("annotator"))
+        cr = sorted(x["count_ratio"] for k, x in v.items() if k.startswith("annotator"))
+        out.append(
+            f"| {t} | {f[0]:.2f}–{np.median(f):.2f}–{f[-1]:.2f} | {cr[0]:.2f}–{cr[-1]:.2f} |"
+            f" {v['classifier, p >= 0.5']['f1']:.2f} | {v['classifier, sum of p']['count_ratio']:.2f} |"
+        )
+    out += [
+        "",
+        "On K and L the classifier agrees with the expert as well as the median annotator; on D it"
+        " equals the weakest annotator and on F it falls below all six. It undercounts on every tile,"
+        " where single annotators scatter both ways: their counts differ by almost a factor of three"
+        " on tile D."
+        " Figure: `docs/figures/ctx_vs_annotators.png`.",
+    ]
+    return out
+
+
+def browser_section() -> list[str]:
+    return [
+        "The Analyze page runs a JavaScript port of the detector, the candidate features and the"
+        " classifier. `web/test/detect.test.mjs` compares it with the Python package on two synthetic"
+        " scenes written by `scripts/make_web_reference.py` (one at the native scale, one needing"
+        " upsampling): templates to 1e-9, every detection's centre and diameter to 1e-6, score to 1e-8,"
+        " every feature to 1e-7 relative and every probability to 1e-9. Splitting the image into tiles"
+        " or among workers gives the same detections. The label and TIFF readers are checked against"
+        " the Python script's sun angles and PIL-written files (`web/test/readers.test.mjs`); the ages"
+        " against Table 1 (`web/test/chronology.test.mjs`).",
+    ]
+
+
 def hirise_section() -> list[str]:
     files = sorted((DOCS / "validation/hirise").glob("*.json"))
     if not files:
@@ -248,6 +321,14 @@ def main() -> int:
         "",
         *ctx_section(),
         "",
+        "### 5a. Counts corrected for completeness",
+        "",
+        *completeness_section(),
+        "",
+        "### 5b. Matching an expert: the classifier beside six annotators",
+        "",
+        *humans_section(),
+        "",
         "## 6. Detections and depth on brain coral terrain: HiRISE DTMs",
         "",
         "Each detection on the orthoimage is measured in the stereo DTM of the same scene. A bowl is"
@@ -258,16 +339,35 @@ def main() -> int:
         "",
         *hirise_section(),
         "",
+        "The bowl test is a weak test of precision on brain coral terrain: its cells are closed"
+        " depressions of crater size, and the detector's circles sit on them rather than at random."
+        " A direct look disagrees with it: on a 2 × 2 km crop of ESP_016287_2205 the template stage"
+        " gives 204 circles of score ≥ 0.5 (17 of them ≥ 100 m), where the crater densities of"
+        " Morgan et al. (2025) Table 1 predict 0 to 2 craters ≥ 100 m; most circles are cells and"
+        " mounds. The CTX-trained classifier keeps 5 of 622 candidates there: it does not carry over"
+        " from 12.5 m/pixel CTX to 2 m/pixel HiRISE. Figure: `docs/figures/hirise_example.png`."
+        " Counting on HiRISE needs HiRISE labels (the Analyze page's review tool writes them).",
+        "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",
         *synthetic_depth(),
+        "",
+        "## 8. Browser port",
+        "",
+        *browser_section(),
         "",
         "## Not validated",
         "",
         "- The grade boundaries (fresh ≥ 75 % and heavy < 50 % of the fresh 1:5 depth) follow the"
         " wording of Morgan et al. (2025) but have not been compared with their hand grades (not public).",
         "- No automatic count has been compared with a hand count on HiRISE images of brain coral"
-        " terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain.",
+        " terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain."
+        " On HiRISE brain coral neither stage is usable for counts yet (section 6).",
+        "- The completeness correction is measured on CTX at 12.5 m/pixel; the Analyze page applies it"
+        " by diameter in pixels to other images, which assumes completeness depends on resolution only.",
+        "- CTX tiles have no illumination metadata: each tile's sun azimuth is fitted to the marked"
+        " craters and the incidence assumed to be 55°.",
+        "- DTM d/D below about 30 m rests on few DTM posts (1–2 m spacing) and is biased shallow.",
         "- Model ages from automatic counts have not been checked against a published age of the same area.",
         "- Image-based d/D is checked on two DTM scenes only, nearly all of whose craters are heavily"
         " degraded; fresh craters are too few there to test the fresh grade.",

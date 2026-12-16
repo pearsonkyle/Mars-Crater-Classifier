@@ -7,3 +7,4 @@ data/cache/
 *.JP2
 *.IMG
 /tmp/
+_site/

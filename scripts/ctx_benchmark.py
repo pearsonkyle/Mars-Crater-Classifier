@@ -172,6 +172,7 @@ def cmd_train(args: argparse.Namespace) -> None:
         k: {"p": [], "m": [], "s": []} for k in ("clustered", "expert")
     }
     n_ref = {"clustered": 0, "expert": 0}
+    loo: dict[str, dict] = {}
     for t in tiles:
         z = data[t]
         # Candidates overlap across scales; keep the most probable of each overlapping group.
@@ -228,7 +229,23 @@ def cmd_train(args: argparse.Namespace) -> None:
                             ages[label] = [round(a.median_ma), round(a.lower_ma), round(a.upper_ma)]
                     row["age_200_1000m_ma"] = ages
         report["tiles"][t] = row
+        loo[t] = {
+            "d": d,
+            "p": p_kept,
+            "ref_d": read_boxes(
+                args.catalogue / "data" / "annotations" / "clustered" / f"{t}.xml"
+            ).diameter_m,
+            "area": float(z["area_km2"]),
+            "row": cand.row,
+            "col": cand.col,
+        }
         print(t, json.dumps(row), flush=True)
+
+    report["completeness"] = completeness_check(loo)
+    np.savez(
+        CACHE.parent / "ctx_loo.npz",
+        **{f"{t}__{k}": v for t, r in loo.items() for k, v in r.items()},
+    )
 
     for kind in ("clustered", "expert"):
         if not pooled[kind]["p"]:
@@ -266,6 +283,71 @@ def cmd_train(args: argparse.Namespace) -> None:
     print(json.dumps(report["totals"], indent=1))
 
 
+COMPLETENESS_EDGES = 100.0 * 2.0 ** (np.arange(0, 11) / 2)  # 100 m to 3.2 km, sqrt(2) bins
+
+
+def completeness_correction(
+    others: list[dict], edges: np.ndarray = COMPLETENESS_EDGES
+) -> np.ndarray:
+    """Human count over expected automatic count (sum of probabilities) per diameter bin."""
+    h = sum(np.histogram(o["ref_d"], edges)[0] for o in others)
+    a = sum(np.histogram(o["d"], edges, weights=o["p"])[0] for o in others)
+    return np.where(a > 0, h / np.maximum(a, 1e-9), np.nan)
+
+
+def corrected_count(
+    d: np.ndarray,
+    p: np.ndarray,
+    ratio: np.ndarray,
+    lo: float,
+    hi: float,
+    edges: np.ndarray = COMPLETENESS_EDGES,
+) -> float:
+    """Sum of probabilities in each bin times that bin's completeness ratio, over [lo, hi)."""
+    a = np.histogram(d, edges, weights=p)[0]
+    inside = (edges[:-1] >= lo) & (edges[1:] <= hi)
+    return float(np.nansum((a * ratio)[inside]))
+
+
+def completeness_check(loo: dict[str, dict]) -> dict:
+    """Counts corrected by the other tiles' completeness, scored against each tile's human count.
+
+    Leave one tile out twice over: the classifier never saw the tile, and the correction comes from
+    the other eleven tiles only.
+    """
+    out: dict = {"edges_m": [round(float(e), 1) for e in COMPLETENESS_EDGES], "tiles": {}}
+    ratios = []
+    for lo, hi in ((100.0, 400.0), (200.0, 800.0)):
+        key = f"{lo:g}-{hi:g} m"
+        rows = {}
+        for t, r in loo.items():
+            ratio = completeness_correction([o for u, o in loo.items() if u != t])
+            n_h = int(np.sum((r["ref_d"] >= lo) & (r["ref_d"] < hi)))
+            n_raw = float(np.sum(r["p"][(r["d"] >= lo) & (r["d"] < hi)]))
+            n_c = corrected_count(r["d"], r["p"], ratio, lo, hi)
+            row = {"human": n_h, "auto_sum_p": round(n_raw, 1), "auto_corrected": round(n_c, 1)}
+            if n_h > 0:
+                row["corrected_over_human"] = round(n_c / n_h, 3)
+                ratios.append((key, n_c / n_h, n_raw / n_h))
+                ages = {}
+                for label, n in (("human", n_h), ("auto_corrected", int(round(n_c)))):
+                    a = poisson_age(n, lo, hi, r["area"])
+                    ages[label] = [round(a.median_ma), round(a.lower_ma), round(a.upper_ma)]
+                row["age_ma"] = ages
+            rows[t] = row
+        out["tiles"][key] = rows
+        c = np.array([x[1] for x in ratios if x[0] == key])
+        raw = np.array([x[2] for x in ratios if x[0] == key])
+        out[key] = {
+            "median_raw_over_human": round(float(np.median(raw)), 3),
+            "median_corrected_over_human": round(float(np.median(c)), 3),
+            "scatter_corrected_log10": round(float(np.std(np.log10(c))), 3),
+            "range_corrected_over_human": [round(float(c.min()), 3), round(float(c.max()), 3)],
+            "tiles": int(c.size),
+        }
+    return out
+
+
 def _calibration(p: np.ndarray, m: np.ndarray) -> list[dict]:
     """Fraction of true craters among candidates in bins of predicted probability."""
     edges = np.linspace(0, 1, 6)
@@ -283,6 +365,132 @@ def _calibration(p: np.ndarray, m: np.ndarray) -> list[dict]:
     return out
 
 
+def export_hgb(clf, names: list[str]) -> dict:
+    """A fitted binary HistGradientBoostingClassifier as plain arrays (web/js/core/features.js)."""
+    trees = []
+    for (pred,) in clf._predictors:
+        n = pred.nodes
+        trees.append(
+            {
+                "feature": n["feature_idx"].tolist(),
+                "threshold": n["num_threshold"].tolist(),
+                "missingLeft": n["missing_go_to_left"].astype(bool).tolist(),
+                "left": n["left"].tolist(),
+                "right": n["right"].tolist(),
+                "leaf": n["is_leaf"].astype(bool).tolist(),
+                "value": n["value"].tolist(),
+            }
+        )
+    return {
+        "baseline": float(np.ravel(clf._baseline_prediction)[0]),
+        "features": names,
+        "trees": trees,
+    }
+
+
+def cmd_export(args: argparse.Namespace) -> None:
+    """Train stage 2 on every tile and write the model the browser applies."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    tiles = sorted(p.stem for p in CACHE.glob("*.npz"))
+    if not tiles:
+        sys.exit(f"no candidates in {CACHE}: run the candidates step first")
+    data = [dict(np.load(CACHE / f"{t}.npz")) for t in tiles]
+    x = np.concatenate([z["features"] for z in data])
+    y = np.concatenate([(z["match_clustered"] >= 0).astype(int) for z in data])
+    clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
+    clf.fit(x, y)
+    model = export_hgb(clf, feature_names())
+    model["trained_on"] = {
+        "data": "Francis et al. (2020) CTX tiles, clustered annotations",
+        "tiles": tiles,
+        "pixel_m": PIXEL_M,
+        "incidence_deg": INCIDENCE,
+        "candidates": int(y.size),
+        "craters": int(y.sum()),
+    }
+    loo_path = CACHE.parent / "ctx_loo.npz"
+    if loo_path.exists():
+        z = np.load(loo_path)
+        loo = {
+            t: {k: z[f"{t}__{k}"] for k in ("d", "p", "ref_d")}
+            for t in sorted({key.split("__")[0] for key in z.files})
+        }
+        ratio = completeness_correction(list(loo.values()))
+        model["completeness"] = {
+            "about": "human count / sum of leave-one-tile-out probabilities per diameter bin,"
+            " all tiles;"
+            " bins in pixels (diameter / pixel scale)",
+            "edges_px": [round(float(e / PIXEL_M), 3) for e in COMPLETENESS_EDGES],
+            "ratio": [None if not np.isfinite(r) else round(float(r), 4) for r in ratio],
+        }
+    else:
+        print("no ctx_loo.npz (run train first): the model has no completeness table")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(model, separators=(",", ":")))
+    print(f"wrote {args.out}: {len(model['trees'])} trees, {y.size} candidates")
+
+
+def _f1_against(det: Circles, ref: Circles, d_eval: float) -> dict:
+    """Precision, recall, F1 and count ratio of ``det`` against ``ref`` for D >= d_eval."""
+    ref_big = ref.diameter_m >= d_eval
+    m = match(det, ref, PIXEL_M)
+    hit = (m >= 0) & np.isin(m, np.flatnonzero(ref_big))
+    counted = hit | ((m < 0) & (det.diameter_m >= d_eval))
+    tp, n_det, n_ref = int(hit.sum()), int(counted.sum()), int(ref_big.sum())
+    p = tp / max(n_det, 1)
+    r = tp / max(n_ref, 1)
+    return {
+        "precision": round(p, 3),
+        "recall": round(r, 3),
+        "f1": round(2 * p * r / max(p + r, 1e-9), 3),
+        "count_ratio": round(n_det / max(n_ref, 1), 3),
+    }
+
+
+def cmd_humans(args: argparse.Namespace) -> None:
+    """Each of the six annotators against the expert, beside the classifier against the expert.
+
+    Tiles with both raw annotations and an expert's marks (D and F). The classifier's probabilities
+    are the leave-one-tile-out ones written by ``train`` (data/cache/ctx_loo.npz).
+    """
+    loo_path = CACHE.parent / "ctx_loo.npz"
+    if not loo_path.exists():
+        sys.exit("run the train step first (it writes data/cache/ctx_loo.npz)")
+    z = np.load(loo_path)
+    ann = args.catalogue / "data" / "annotations"
+    out: dict = {"d_eval_m": args.d_eval, "tiles": {}}
+    for exp in sorted((ann / "expert").glob("*.xml")):
+        t = exp.stem
+        raw = sorted((ann / "raw" / t).glob("*.xml")) if (ann / "raw" / t).exists() else []
+        if not raw:
+            continue
+        expert = read_boxes(exp)
+        people = {
+            f"annotator {i + 1}": _f1_against(read_boxes(f), expert, args.d_eval)
+            for i, f in enumerate(raw)
+        }
+        people["clustered (six annotators)"] = _f1_against(
+            read_boxes(ann / "clustered" / f"{t}.xml"), expert, args.d_eval
+        )
+        d, p = z[f"{t}__d"], z[f"{t}__p"]
+        rr, cc = z[f"{t}__row"], z[f"{t}__col"]
+        for q in (0.5,):
+            k = p >= q
+            people[f"classifier, p >= {q}"] = _f1_against(
+                Circles(rr[k], cc[k], d[k]), expert, args.d_eval
+            )
+        # the classifier's expected count: sum of probabilities over the expert's count
+        n_exp = float(np.sum(expert.diameter_m >= args.d_eval))
+        people["classifier, sum of p"] = {
+            "count_ratio": round(float(np.sum(p[d >= args.d_eval])) / max(n_exp, 1), 3)
+        }
+        out["tiles"][t] = people
+        print(t, json.dumps(people))
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "humans.json").write_text(json.dumps(out, indent=1))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -296,12 +504,20 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("catalogue", type=Path)
     b.add_argument("--out", type=Path, default=Path("docs/validation/ctx"))
     b.add_argument("--d-eval", type=float, default=100.0, help="smallest diameter scored (m)")
+    e = sub.add_parser("export", help="train stage 2 on every tile, write the browser's model")
+    e.add_argument("--out", type=Path, default=Path("web/models/ctx_stage2.json"))
+    h = sub.add_parser("humans", help="each annotator and the classifier against the expert")
+    h.add_argument("catalogue", type=Path)
+    h.add_argument("--out", type=Path, default=Path("docs/validation/ctx"))
+    h.add_argument("--d-eval", type=float, default=100.0, help="smallest diameter scored (m)")
     args = ap.parse_args(argv)
     if getattr(args, "workers", 1) < 1:
         sys.exit("--workers must be >= 1")
     if getattr(args, "d_eval", 100.0) <= 0:
         sys.exit("--d-eval must be positive")
-    {"candidates": cmd_candidates, "train": cmd_train}[args.cmd](args)
+    {"candidates": cmd_candidates, "train": cmd_train, "export": cmd_export, "humans": cmd_humans}[
+        args.cmd
+    ](args)
     return 0
 
 

@@ -116,19 +116,25 @@ export function poissonAge(n, dMinM, dMaxM, areaKm2, samples = 20000) {
 
 const PSEUDO_LOG = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9];
 
-/** CraterStats pseudo-log cumulative points: [{d (km), y (km^-2), err}] per occupied bin. */
-export function cumulativeBinned(diametersKm, areaKm2) {
-  const d = diametersKm.filter((v) => v > 0 && Number.isFinite(v));
+/**
+ * CraterStats pseudo-log cumulative points: [{d (km), y (km^-2), err}] per occupied bin. Optional
+ * `weights` (one per crater, e.g. a classifier's probability) count each crater by its weight.
+ */
+export function cumulativeBinned(diametersKm, areaKm2, weights = null) {
+  const keep = diametersKm.map((v, i) => i).filter((i) => diametersKm[i] > 0 && Number.isFinite(diametersKm[i]));
+  const d = keep.map((i) => diametersKm[i]);
+  const w = keep.map((i) => (weights ? weights[i] : 1));
   if (!d.length) return [];
   const lo = Math.log10(Math.min(...d));
   const hi = Math.log10(Math.max(...d)) + 0.001;
   const edges = [];
   for (let e = Math.floor(lo); e < Math.ceil(hi + 0.1); e++) for (const m of PSEUDO_LOG) edges.push(m * 10 ** e);
   const counts = new Array(edges.length - 1).fill(0);
-  for (const v of d) {
+  for (let k = 0; k < d.length; k++) {
+    const v = d[k];
     for (let i = 0; i < edges.length - 1; i++) {
       if (v >= edges[i] && v < edges[i + 1]) {
-        counts[i]++;
+        counts[i] += w[k];
         break;
       }
     }
@@ -137,7 +143,7 @@ export function cumulativeBinned(diametersKm, areaKm2) {
   let cum = 0;
   for (let i = counts.length - 1; i >= 0; i--) {
     cum += counts[i];
-    if (counts[i] > 0) out.unshift({ d: edges[i], y: cum / areaKm2, err: cum / areaKm2 / Math.sqrt(cum) });
+    if (counts[i] > 0 && cum > 0) out.unshift({ d: edges[i], y: cum / areaKm2, err: cum / areaKm2 / Math.sqrt(cum) });
   }
   return out;
 }
