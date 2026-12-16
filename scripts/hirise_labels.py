@@ -32,7 +32,7 @@ import numpy as np
 
 from marscrater.detect import detect_craters
 from marscrater.features import candidate_features
-from marscrater.topography import morphometry
+from marscrater.topography import measure_crater, morphometry, profile_features
 
 sys.path.insert(0, str(Path(__file__).parent))
 from hirise_dtm_check import label_value, read_dtm, read_sun  # noqa: E402
@@ -489,73 +489,138 @@ def _auc(p: np.ndarray, y: np.ndarray) -> float:
     return float(gt / (pos.size * neg.size))
 
 
-def _percentile(v: np.ndarray) -> np.ndarray:
-    return np.argsort(np.argsort(v)) / max(1, len(v) - 1)
+def inputs(s: dict, dtm: bool) -> np.ndarray:
+    """Classifier inputs of a scene's candidates: image features, plus (with ``dtm``) the
+    DTM's morphometry, scale-free profile and measured depth / D. Every DTM input is a ratio to
+    the candidate's diameter, so one model serves craters of every size and DTM post spacing."""
+    if not dtm:
+        return s["features"]
+    depth = s["dtm_measure"][:, 1:2] / s["diameter_m"][:, None]
+    return np.hstack([s["features"], s["morph"], s["dtm_profile"], depth])
+
+
+def _fit(xs: list, ys: list):
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
+    return clf.fit(np.concatenate(xs), np.concatenate(ys))
 
 
 def cmd_rank(args: argparse.Namespace) -> None:
-    """Crater probability of every candidate from a model that never saw its scene; the order of
-    the next label set. Labels: people's where given, the DTM test's elsewhere."""
-    from sklearn.ensemble import HistGradientBoostingClassifier
-
+    """Two models trained on people's labels only, with and without the DTM; each scene scored by
+    models that never saw it. The image + DTM probability orders the next label set."""
     scenes = load_scenes()
     human = human_labels(args.labels) if args.labels else {}
     training_labels(scenes, human)
+    for s in scenes.values():
+        k = s["human_idx"]
+        s["k"] = k[s["y"][k] >= 0]
+    labelled = [n for n, s in scenes.items() if s["k"].size]
+    if len(labelled) < 2:
+        sys.exit("need people's labels in at least two scenes")
     report: dict = {
-        "scheme": "each scene scored by a model trained on the other scenes only",
-        "labels": "people's labels where given (weight 5), the DTM test's elsewhere",
+        "scheme": "each scene scored by models trained on the other scenes' labels by people",
         "scenes": {},
+        "pooled": {},
     }
-    for held in scenes:
-        train = [s for n, s in scenes.items() if n != held]
-        x = np.concatenate([s["features"][s["y"] >= 0] for s in train])
-        y = np.concatenate([s["y"][s["y"] >= 0] for s in train])
-        # A person's label counts five DTM labels: the DTM test is wrong on most brain coral.
-        w = np.concatenate(
-            [
-                np.where(np.isin(np.flatnonzero(s["y"] >= 0), s["human_idx"]), 5.0, 1.0)
-                for s in train
-            ]
-        )
-        clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
-        clf.fit(x, y, sample_weight=w)
-        p = clf.predict_proba(scenes[held]["features"])[:, 1]
-        np.save(CACHE / f"{held}_p.npy", p)
-        # Order of the label set: the mean percentile of the image model's p and the DTM depth,
-        # zero where the DTM test says "not" (it passed all of the first 12 craters people found).
-        depth = np.nan_to_num(scenes[held]["morph"][:, 0], nan=-1.0)
-        order = (_percentile(p) + _percentile(depth)) / 2 * (scenes[held]["label"] != 0)
-        np.save(CACHE / f"{held}_order.npy", order)
-        msg = f"{held}: median p {np.median(p):.3f}, p >= 0.5: {int(np.sum(p >= 0.5))}"
-        k = np.array([i for i in range(len(p)) if f"{held}:{i}" in human], dtype=int)
-        if k.size:
-            yy = np.array([human[f"{held}:{i}"] for i in k])
-            ok = yy >= 0
-            if ok.any() and 0 < yy[ok].sum() < ok.sum():
-                pk, yk = p[k][ok], yy[ok]
-                rank = np.argsort(np.argsort(-pk))
-                msg += f"; people's craters rank {sorted(rank[yk == 1].tolist())} of {ok.sum()}"
-                dtm = scenes[held]["label"][k][ok]
-                report["scenes"][held] = {
-                    "labelled_by_people": int(ok.sum()),
-                    "craters_by_people": int(yk.sum()),
-                    "auc": round(_auc(pk, yk), 3),
-                    "crater_ranks": sorted(int(r) + 1 for r in rank[yk == 1]),
-                    "dtm_test_precision": round(float(np.mean(yk[dtm == 1])), 3)
-                    if (dtm == 1).any()
-                    else None,
-                    "dtm_test_recall": round(float(np.mean(dtm[yk == 1] == 1)), 3),
-                    "precision_top_10": round(float(np.mean(yk[np.argsort(-pk)[:10]])), 3),
-                    "auc_order_with_dtm_depth": round(_auc(order[k][ok], yk), 3),
-                    "precision_top_10_order": round(
-                        float(np.mean(yk[np.argsort(-order[k][ok])[:10]])), 3
+    pooled: dict = {"image": ([], []), "image+dtm": ([], [])}
+    for held, s in scenes.items():
+        others = [scenes[n] for n in labelled if n != held]
+        out = {}
+        for name, dtm in (("image", False), ("image+dtm", True)):
+            clf = _fit([inputs(o, dtm)[o["k"]] for o in others], [o["y"][o["k"]] for o in others])
+            out[name] = clf.predict_proba(inputs(s, dtm))[:, 1]
+        np.save(CACHE / f"{held}_p.npy", out["image"])
+        np.save(CACHE / f"{held}_order.npy", out["image+dtm"])
+        msg = f"{held}: image+DTM p >= 0.5: {int(np.sum(out['image+dtm'] >= 0.5))}"
+        k = s["k"]
+        yk = s["y"][k]
+        if k.size and 0 < yk.sum() < k.size:
+            dtm_lab = s["label"][k]
+            row = {
+                "labelled_by_people": int(k.size),
+                "craters_by_people": int(yk.sum()),
+                "dtm_test_precision": round(float(np.mean(yk[dtm_lab == 1])), 3)
+                if (dtm_lab == 1).any()
+                else None,
+                "dtm_test_recall": round(float(np.mean(dtm_lab[yk == 1] == 1)), 3),
+            }
+            meas = s["dtm_measure"][k[yk == 1]]
+            ok = np.isfinite(meas[:, 0])
+            if ok.any():
+                d0 = s["diameter_m"][k[yk == 1]][ok]
+                row["measured_craters"] = {
+                    "n": int(ok.sum()),
+                    "median_rim_diameter_over_candidate": round(
+                        float(np.median(meas[ok, 0] / d0)), 3
                     ),
+                    "median_depth_over_rim_diameter": round(
+                        float(np.median(meas[ok, 1] / meas[ok, 0])), 3
+                    ),
+                    "depth_over_rim_diameter_range": [
+                        round(float(v), 3)
+                        for v in np.percentile(meas[ok, 1] / meas[ok, 0], [10, 90])
+                    ],
                 }
+            for name, p in out.items():
+                pk = p[k]
+                pooled[name][0].append(pk)
+                pooled[name][1].append(yk)
+                row[name] = {
+                    "auc": round(_auc(pk, yk), 3),
+                    "precision_top_10": round(float(np.mean(yk[np.argsort(-pk)[:10]])), 3),
+                }
+            report["scenes"][held] = row
+            msg += f"; ROC area image {row['image']['auc']}, image+DTM {row['image+dtm']['auc']}"
         print(msg, flush=True)
-    if report["scenes"]:
-        out = Path("docs/validation/hirise_people_check.json")
-        out.write_text(json.dumps(report, indent=1))
-        print(json.dumps(report, indent=1))
+    for name, (ps, ys) in pooled.items():
+        p, y = np.concatenate(ps), np.concatenate(ys)
+        o = np.argsort(-p)
+        report["pooled"][name] = {
+            "labelled": int(y.size),
+            "craters": int(y.sum()),
+            "auc": round(_auc(p, y), 3),
+            "precision_top_50": round(float(np.mean(y[o[:50]])), 3),
+            **{f"p>={t}": _pr(p, y, t) for t in (0.3, 0.5)},
+        }
+    out = Path("docs/validation/hirise_people_check.json")
+    out.write_text(json.dumps(report, indent=1))
+    print(json.dumps(report["pooled"], indent=1))
+
+
+def _pr(p: np.ndarray, y: np.ndarray, t: float) -> dict:
+    tp, n_pred, n_true = float(np.sum((p >= t) & (y == 1))), float(np.sum(p >= t)), float(y.sum())
+    return {
+        "precision": round(tp / n_pred, 3) if n_pred else None,
+        "recall": round(tp / n_true, 3) if n_true else None,
+    }
+
+
+def scene_dtm_features(folder: Path) -> str:
+    """Add the scale-free DTM profile (marscrater.topography.profile_features) and the measured
+    rim diameter, depth and rim height of every candidate to the scene's cache."""
+    dtm_path = next(folder.glob("DTEE*_*.IMG"))
+    dtm, px = read_dtm(dtm_path)
+    path = CACHE / f"{folder.name}.npz"
+    with np.load(path) as z:
+        s = {k: z[k] for k in z.files}
+    prof, meas = [], []
+    for r, c, d in zip(s["row"], s["col"], s["diameter_m"], strict=True):
+        prof.append(profile_features(dtm, px, r, c, d))
+        m = measure_crater(dtm, px, r, c, d)
+        meas.append([m.diameter_m, m.depth_m, m.rim_height_m] if m.valid else [np.nan] * 3)
+    s["dtm_profile"] = np.array(prof)
+    s["dtm_measure"] = np.array(meas)
+    np.savez(path, **s)
+    return f"{folder.name}: DTM features of {len(prof)} candidates"
+
+
+def cmd_dtmfeatures(args: argparse.Namespace) -> None:
+    if args.workers < 1:
+        sys.exit("--workers must be at least 1")
+    with ProcessPoolExecutor(args.workers) as pool:
+        for line in pool.map(scene_dtm_features, args.folders):
+            print(line, flush=True)
 
 
 def cmd_summary(args: argparse.Namespace) -> None:
@@ -641,6 +706,10 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--labels", type=int, nargs="+", default=[1, 0, -1], choices=[1, 0, -1])
     m.add_argument("--cols", type=int, default=8, help="candidates per row")
     m.set_defaults(func=cmd_mosaic)
+    df = sub.add_parser("dtmfeatures")
+    df.add_argument("folders", nargs="+", type=Path)
+    df.add_argument("--workers", type=int, default=2)
+    df.set_defaults(func=cmd_dtmfeatures)
     rk = sub.add_parser("rank")
     rk.add_argument("--labels", type=Path, nargs="*", help="label CSVs from the Label HiRISE tab")
     rk.set_defaults(func=cmd_rank)

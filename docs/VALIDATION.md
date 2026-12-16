@@ -1,6 +1,6 @@
 # Validation
 
-marscrater 0.2.0, written by `scripts/make_validation.py` on 2026-12-16. Do not edit by hand.
+marscrater 0.3.0, written by `scripts/make_validation.py` on 2026-12-16. Do not edit by hand.
 
 ## 1. Crater retention ages (chronology, production function, Poisson ages)
 
@@ -152,14 +152,23 @@ The DTM test beats chance by a factor of 5 to 50, but a look at its craters show
 
 ### 6b. Against labels by people
 
-Labels made in the Label HiRISE tab (`data/reference/hirise_labels/`; round 1: random candidates ≥ 80 m, half of them DTM craters, DTM verdict hidden). Each scene is scored by a model trained on the other scenes only (DTM labels, people's labels weighted 5): `scripts/hirise_labels.py rank --labels`.
+Labels made in the Label HiRISE tab (`data/reference/hirise_labels/`; candidates ≥ 80 m, DTM verdict hidden; round 1 random with half of them DTM craters, later rounds most likely first plus a random fifth). Two models, trained on people's labels only: image features alone (for images without a DTM) and image + DTM (`marscrater.topography`: morphometry, the azimuthal-mean profile and its spread, measured depth, all divided by D). Each scene is scored by models trained on the other scenes: `scripts/hirise_labels.py rank --labels`. Measured d/D: rim crest to floor over the fitted rim diameter (`measure_crater`, within 5 % on analytic craters, `tests/test_topography.py`).
 
-| Scene | Labelled | Craters | DTM test: precision, recall | Image model: ROC area, craters in top 10 | Model + DTM depth: ROC area, top 10 |
-|---|---|---|---|---|---|
-| ESP_016287_2205 | 137 | 4 | 0.061, 1.0 | 0.88, 0.3 | 0.921, 0.3 |
-| ESP_033653_2225 | 139 | 8 | 0.167, 1.0 | 0.838, 0.3 | 0.921, 0.4 |
+| Scene | Labelled | Craters | DTM test: precision, recall | Image only: ROC area, top 10 | Image + DTM: ROC area, top 10 | Measured d/D of the craters (median, 10–90 %) |
+|---|---|---|---|---|---|---|
+| ESP_016287_2205 | 271 | 21 | 0.068, 0.238 | 0.852, 0.3 | 0.894, 0.8 | 0.03 (0.019–0.044) |
+| ESP_033653_2225 | 139 | 8 | 0.167, 1.0 | 0.775, 0.2 | 0.838, 0.6 | 0.033 (0.016–0.063) |
+| ESP_062519_2210 | 139 | 2 | 0.031, 0.5 | 0.639, 0.1 | 0.989, 0.2 | 0.052 (0.031–0.073) |
+| PSP_001410_2210 | 132 | 12 | 0.267, 0.333 | 0.817, 0.4 | 0.784, 0.2 | 0.029 (0.014–0.063) |
 
-The DTM test misses none of the craters people found but most of what it passes is not a crater: it is a pre-filter, not a count. The order of the next label set adds the DTM depth to the image model; that choice was made on these same two scenes, so its ROC area here is optimistic, and twelve craters are too few for a count of either.
+Pooled over the held-out scenes:
+
+| Model | ROC area | Craters in top 50 | Precision, recall at p ≥ 0.3 | at p ≥ 0.5 |
+|---|---|---|---|---|
+| image | 0.79 | 0.26 | 0.2, 0.047 | 0.222, 0.047 |
+| image+dtm | 0.839 | 0.44 | 0.667, 0.233 | 0.615, 0.186 |
+
+The DTM test called none of the craters people found "not" (round 2 showed its "not" candidates only in the random fifth, so that is a weak test), but it calls more than half of them "unsure" (25 of 43; recall of its "crater" 0.24 to 1.0 by scene), and most of what it calls a crater is not one: it is at best a pre-filter, not a count. The DTM inputs raise the model's precision well above the image alone; both still miss most craters at a usable threshold, so neither gives counts yet. The labelled candidates were partly chosen by earlier models, so they are not a random sample of the scenes.
 
 ## 7. Degradation (image-based d/D) on synthetic craters
 

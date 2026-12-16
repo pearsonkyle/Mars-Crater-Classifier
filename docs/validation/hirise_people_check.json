@@ -1,42 +1,127 @@
 {
- "scheme": "each scene scored by a model trained on the other scenes only",
- "labels": "people's labels where given (weight 5), the DTM test's elsewhere",
+ "scheme": "each scene scored by models trained on the other scenes' labels by people",
  "scenes": {
   "ESP_016287_2205": {
-   "labelled_by_people": 137,
-   "craters_by_people": 4,
-   "auc": 0.88,
-   "crater_ranks": [
-    5,
-    7,
-    9,
-    53
-   ],
-   "dtm_test_precision": 0.061,
-   "dtm_test_recall": 1.0,
-   "precision_top_10": 0.3,
-   "auc_order_with_dtm_depth": 0.921,
-   "precision_top_10_order": 0.3
+   "labelled_by_people": 271,
+   "craters_by_people": 21,
+   "dtm_test_precision": 0.068,
+   "dtm_test_recall": 0.238,
+   "measured_craters": {
+    "n": 21,
+    "median_rim_diameter_over_candidate": 1.909,
+    "median_depth_over_rim_diameter": 0.03,
+    "depth_over_rim_diameter_range": [
+     0.019,
+     0.044
+    ]
+   },
+   "image": {
+    "auc": 0.852,
+    "precision_top_10": 0.3
+   },
+   "image+dtm": {
+    "auc": 0.894,
+    "precision_top_10": 0.8
+   }
   },
   "ESP_033653_2225": {
    "labelled_by_people": 139,
    "craters_by_people": 8,
-   "auc": 0.838,
-   "crater_ranks": [
-    1,
-    3,
-    6,
-    24,
-    29,
-    33,
-    41,
-    69
-   ],
    "dtm_test_precision": 0.167,
    "dtm_test_recall": 1.0,
-   "precision_top_10": 0.3,
-   "auc_order_with_dtm_depth": 0.921,
-   "precision_top_10_order": 0.4
+   "measured_craters": {
+    "n": 8,
+    "median_rim_diameter_over_candidate": 1.449,
+    "median_depth_over_rim_diameter": 0.033,
+    "depth_over_rim_diameter_range": [
+     0.016,
+     0.063
+    ]
+   },
+   "image": {
+    "auc": 0.775,
+    "precision_top_10": 0.2
+   },
+   "image+dtm": {
+    "auc": 0.838,
+    "precision_top_10": 0.6
+   }
+  },
+  "ESP_062519_2210": {
+   "labelled_by_people": 139,
+   "craters_by_people": 2,
+   "dtm_test_precision": 0.031,
+   "dtm_test_recall": 0.5,
+   "measured_craters": {
+    "n": 2,
+    "median_rim_diameter_over_candidate": 2.125,
+    "median_depth_over_rim_diameter": 0.052,
+    "depth_over_rim_diameter_range": [
+     0.031,
+     0.073
+    ]
+   },
+   "image": {
+    "auc": 0.639,
+    "precision_top_10": 0.1
+   },
+   "image+dtm": {
+    "auc": 0.989,
+    "precision_top_10": 0.2
+   }
+  },
+  "PSP_001410_2210": {
+   "labelled_by_people": 132,
+   "craters_by_people": 12,
+   "dtm_test_precision": 0.267,
+   "dtm_test_recall": 0.333,
+   "measured_craters": {
+    "n": 11,
+    "median_rim_diameter_over_candidate": 1.814,
+    "median_depth_over_rim_diameter": 0.029,
+    "depth_over_rim_diameter_range": [
+     0.014,
+     0.063
+    ]
+   },
+   "image": {
+    "auc": 0.817,
+    "precision_top_10": 0.4
+   },
+   "image+dtm": {
+    "auc": 0.784,
+    "precision_top_10": 0.2
+   }
+  }
+ },
+ "pooled": {
+  "image": {
+   "labelled": 681,
+   "craters": 43,
+   "auc": 0.79,
+   "precision_top_50": 0.26,
+   "p>=0.3": {
+    "precision": 0.2,
+    "recall": 0.047
+   },
+   "p>=0.5": {
+    "precision": 0.222,
+    "recall": 0.047
+   }
+  },
+  "image+dtm": {
+   "labelled": 681,
+   "craters": 43,
+   "auc": 0.839,
+   "precision_top_50": 0.44,
+   "p>=0.3": {
+    "precision": 0.667,
+    "recall": 0.233
+   },
+   "p>=0.5": {
+    "precision": 0.615,
+    "recall": 0.186
+   }
   }
  }
 }

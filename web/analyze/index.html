@@ -163,7 +163,7 @@
   <p class="lede">Candidates from HiRISE scenes of lineated valley fill, debris aprons and crater fill, each shown as the image
     (left) and the stereo DTM lit from the same sun (right), with the candidate's circle. Is it an impact crater of about that size?
     Your labels train and test the HiRISE classifier: the stereo topography alone cannot tell small craters from brain coral cells.
-    Candidates come most likely first (a model that never saw the scene, with the DTM depth); a random fifth of the rest is mixed in so the
+    Candidates come most likely first (a model trained on earlier labels by people, with the DTM, that never saw the scene); a random fifth of the rest is mixed in so the
     unlikely end is checked too. Candidates already labelled in the repository are left out.</p>
   <div class="row label-bar">
     <label>Scene <select id="ls-scene"></select></label>
@@ -172,6 +172,7 @@
   </div>
   <p class="hint small keys">Click a candidate to cycle <b>crater</b> → <b>not</b> → <b>can't tell</b> → unlabelled, or use the keys:
     arrows move, <kbd>Y</kbd> crater, <kbd>N</kbd> not, <kbd>U</kbd> can't tell, <kbd>C</kbd> hides the circles,
+    <kbd>]</kbd> or <kbd>PgDn</kbd> next page, <kbd>[</kbd> or <kbd>PgUp</kbd> previous,
     <kbd>Space</kbd> labels every unlabelled one on the page "not" and goes on. Labels stay in this browser until you export them.</p>
   <div id="ls-grid" class="ls-grid" role="grid" aria-label="Candidates to label"></div>
   <div class="row">

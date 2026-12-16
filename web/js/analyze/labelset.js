@@ -117,6 +117,8 @@ export async function mountLabelSet() {
     const cols = Math.max(1, Math.round(grid.clientWidth / cells[0].offsetWidth));
     const move = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
     const key = e.key.toLowerCase();
+    const flip = { PageDown: 1, "]": 1, ".": 1, PageUp: -1, "[": -1, ",": -1 }[e.key];
+    if (flip !== undefined) { e.preventDefault(); go(flip); return; }
     if (move !== undefined) {
       focus = Math.max(0, Math.min(items.length - 1, focus + move));
     } else if (key === "y" || key === "n" || key === "u") {

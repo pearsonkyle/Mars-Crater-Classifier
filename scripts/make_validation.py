@@ -327,16 +327,28 @@ def people_section() -> list[str]:
         return ["No labels by people yet."]
     r = json.loads(f.read_text())
     out = [
-        "| Scene | Labelled | Craters | DTM test: precision, recall | Image model: ROC area,"
-        " craters in top 10 | Model + DTM depth: ROC area, top 10 |",
-        "|---|---|---|---|---|---|",
+        "| Scene | Labelled | Craters | DTM test: precision, recall | Image only: ROC area, top 10 |"
+        " Image + DTM: ROC area, top 10 | Measured d/D of the craters (median, 10–90 %) |",
+        "|---|---|---|---|---|---|---|",
     ]
     for name, v in r["scenes"].items():
+        m = v.get("measured_craters", {})
+        rng = m.get("depth_over_rim_diameter_range", ["–", "–"])
         out.append(
             f"| {name} | {v['labelled_by_people']} | {v['craters_by_people']} |"
-            f" {v['dtm_test_precision']}, {v['dtm_test_recall']} | {v['auc']},"
-            f" {v['precision_top_10']} | {v['auc_order_with_dtm_depth']},"
-            f" {v['precision_top_10_order']} |"
+            f" {v['dtm_test_precision']}, {v['dtm_test_recall']} |"
+            f" {v['image']['auc']}, {v['image']['precision_top_10']} |"
+            f" {v['image+dtm']['auc']}, {v['image+dtm']['precision_top_10']} |"
+            f" {m.get('median_depth_over_rim_diameter', '–')} ({rng[0]}–{rng[1]}) |"
+        )
+    out += ["", "Pooled over the held-out scenes:", ""]
+    out += ["| Model | ROC area | Craters in top 50 | Precision, recall at p ≥ 0.3 | at p ≥ 0.5 |"]
+    out += ["|---|---|---|---|---|"]
+    for name, v in r["pooled"].items():
+        a3, a5 = v["p>=0.3"], v["p>=0.5"]
+        out.append(
+            f"| {name} | {v['auc']} | {v['precision_top_50']} | {a3['precision']}, {a3['recall']} |"
+            f" {a5['precision']}, {a5['recall']} |"
         )
     return out
 
@@ -435,17 +447,24 @@ def main() -> int:
         "",
         "### 6b. Against labels by people",
         "",
-        "Labels made in the Label HiRISE tab (`data/reference/hirise_labels/`; round 1: random"
-        " candidates ≥ 80 m, half of them DTM craters, DTM verdict hidden). Each scene is scored by"
-        " a model trained on the other scenes only (DTM labels, people's labels weighted 5):"
-        " `scripts/hirise_labels.py rank --labels`.",
+        "Labels made in the Label HiRISE tab (`data/reference/hirise_labels/`; candidates ≥ 80 m,"
+        " DTM verdict hidden; round 1 random with half of them DTM craters, later rounds most likely"
+        " first plus a random fifth). Two models, trained on people's labels only: image features"
+        " alone (for images without a DTM) and image + DTM (`marscrater.topography`: morphometry,"
+        " the azimuthal-mean profile and its spread, measured depth, all divided by D). Each scene"
+        " is scored by models trained on the other scenes: `scripts/hirise_labels.py rank --labels`."
+        " Measured d/D: rim crest to floor over the fitted rim diameter (`measure_crater`, within 5 %"
+        " on analytic craters, `tests/test_topography.py`).",
         "",
         *people_section(),
         "",
-        "The DTM test misses none of the craters people found but most of what it passes is not a"
-        " crater: it is a pre-filter, not a count. The order of the next label set adds the DTM"
-        " depth to the image model; that choice was made on these same two scenes, so its ROC area"
-        " here is optimistic, and twelve craters are too few for a count of either.",
+        'The DTM test called none of the craters people found "not" (round 2 showed its "not"'
+        " candidates only in the random fifth, so that is a weak test), but it calls more than half of"
+        ' them "unsure" (25 of 43; recall of its "crater" 0.24 to 1.0 by scene), and most'
+        " of what it calls a crater is not one: it is at best a pre-filter, not a count. The DTM inputs raise the model's precision well"
+        " above the image alone; both still miss most craters at a usable threshold, so neither"
+        " gives counts yet. The labelled candidates were partly chosen by earlier models, so they"
+        " are not a random sample of the scenes.",
         "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",
