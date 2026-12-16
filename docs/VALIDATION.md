@@ -189,4 +189,5 @@ The Analyze page runs a JavaScript port of the detector, the candidate features 
 - CTX tiles have no illumination metadata: each tile's sun azimuth is fitted to the marked craters and the incidence assumed to be 55°.
 - DTM d/D below about 30 m rests on few DTM posts (1–2 m spacing) and is biased shallow.
 - Model ages from automatic counts have not been checked against a published age of the same area.
+- No HiRISE age yet. On a 4 Ma surface the production function expects 0.04 craters ≥ 50 m and 0.0014 ≥ 150 m per km², so one scene's 15–40 km² of brain coral holds about one crater ≥ 50 m; an age needs counts pooled over many scenes (Morgan et al. 2025: 158 images, 6602 km²). `scripts/hirise_labels.py count` (people's labels, brain coral masks) is ready for that and marks a scene whose candidates are not all labelled.
 - Image-based d/D is checked on two DTM scenes only, nearly all of whose craters are heavily degraded; fresh craters are too few there to test the fresh grade.
