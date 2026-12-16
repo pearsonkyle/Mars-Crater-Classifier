@@ -321,6 +321,26 @@ def dtm_label_section() -> list[str]:
     return out
 
 
+def people_section() -> list[str]:
+    f = DOCS / "validation/hirise_people_check.json"
+    if not f.exists():
+        return ["No labels by people yet."]
+    r = json.loads(f.read_text())
+    out = [
+        "| Scene | Labelled | Craters | DTM test: precision, recall | Image model: ROC area,"
+        " craters in top 10 | Model + DTM depth: ROC area, top 10 |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, v in r["scenes"].items():
+        out.append(
+            f"| {name} | {v['labelled_by_people']} | {v['craters_by_people']} |"
+            f" {v['dtm_test_precision']}, {v['dtm_test_recall']} | {v['auc']},"
+            f" {v['precision_top_10']} | {v['auc_order_with_dtm_depth']},"
+            f" {v['precision_top_10_order']} |"
+        )
+    return out
+
+
 def main() -> int:
     t1, worst = table1()
     lines = [
@@ -412,6 +432,20 @@ def main() -> int:
         " coral. The densities above are therefore upper limits. Labels by people are the way on:"
         " the Analyze page's Label HiRISE tab shows 1,140 candidates of these eight scenes ≥ 80 m"
         " (DTM verdict hidden), and `hirise_labels.py train --labels` retrains on them.",
+        "",
+        "### 6b. Against labels by people",
+        "",
+        "Labels made in the Label HiRISE tab (`data/reference/hirise_labels/`; round 1: random"
+        " candidates ≥ 80 m, half of them DTM craters, DTM verdict hidden). Each scene is scored by"
+        " a model trained on the other scenes only (DTM labels, people's labels weighted 5):"
+        " `scripts/hirise_labels.py rank --labels`.",
+        "",
+        *people_section(),
+        "",
+        "The DTM test misses none of the craters people found but most of what it passes is not a"
+        " crater: it is a pre-filter, not a count. The order of the next label set adds the DTM"
+        " depth to the image model; that choice was made on these same two scenes, so its ROC area"
+        " here is optimistic, and twelve craters are too few for a count of either.",
         "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",

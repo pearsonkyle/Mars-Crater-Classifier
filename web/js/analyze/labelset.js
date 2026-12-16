@@ -34,7 +34,8 @@ export async function mountLabelSet() {
   const status = () => {
     const done = meta.items.filter((it) => it.id in labels).length;
     const all = Object.keys(labels).length;
-    progress.textContent = `Page ${page + 1} of ${pages()} · ${done} of ${meta.items.length} labelled in this scene · ${all} in all`;
+    const order = meta.order === "random" ? "random order" : "most likely craters first";
+    progress.textContent = `Page ${page + 1} of ${pages()} · ${order} · ${done} of ${meta.items.length} labelled in this scene · ${all} in all`;
   };
 
   function drawChip(cv, k) {

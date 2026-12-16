@@ -150,6 +150,17 @@ Image classifier trained on the DTM labels (image features), leave one scene out
 
 The DTM test beats chance by a factor of 5 to 50, but a look at its craters shows that on dense brain coral the cells round a candidate make a rim of their own: below 100 m it is not a crater test there, and above 100 m it is good on smooth ground and poor on brain coral. The densities above are therefore upper limits. Labels by people are the way on: the Analyze page's Label HiRISE tab shows 1,140 candidates of these eight scenes ≥ 80 m (DTM verdict hidden), and `hirise_labels.py train --labels` retrains on them.
 
+### 6b. Against labels by people
+
+Labels made in the Label HiRISE tab (`data/reference/hirise_labels/`; round 1: random candidates ≥ 80 m, half of them DTM craters, DTM verdict hidden). Each scene is scored by a model trained on the other scenes only (DTM labels, people's labels weighted 5): `scripts/hirise_labels.py rank --labels`.
+
+| Scene | Labelled | Craters | DTM test: precision, recall | Image model: ROC area, craters in top 10 | Model + DTM depth: ROC area, top 10 |
+|---|---|---|---|---|---|
+| ESP_016287_2205 | 137 | 4 | 0.061, 1.0 | 0.88, 0.3 | 0.921, 0.3 |
+| ESP_033653_2225 | 139 | 8 | 0.167, 1.0 | 0.838, 0.3 | 0.921, 0.4 |
+
+The DTM test misses none of the craters people found but most of what it passes is not a crater: it is a pre-filter, not a count. The order of the next label set adds the DTM depth to the image model; that choice was made on these same two scenes, so its ROC area here is optimistic, and twelve craters are too few for a count of either.
+
 ## 7. Degradation (image-based d/D) on synthetic craters
 
 | Case | n | Median |image d/D ÷ true − 1| | Pearson r |

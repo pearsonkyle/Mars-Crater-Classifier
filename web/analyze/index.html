@@ -162,7 +162,9 @@
   <h1>Label HiRISE craters</h1>
   <p class="lede">Candidates from HiRISE scenes of lineated valley fill, debris aprons and crater fill, each shown as the image
     (left) and the stereo DTM lit from the same sun (right), with the candidate's circle. Is it an impact crater of about that size?
-    Your labels train and test the HiRISE classifier: the stereo topography alone cannot tell small craters from brain coral cells.</p>
+    Your labels train and test the HiRISE classifier: the stereo topography alone cannot tell small craters from brain coral cells.
+    Candidates come most likely first (a model that never saw the scene, with the DTM depth); a random fifth of the rest is mixed in so the
+    unlikely end is checked too. Candidates already labelled in the repository are left out.</p>
   <div class="row label-bar">
     <label>Scene <select id="ls-scene"></select></label>
     <label>Your name or initials <input id="ls-who" type="text" maxlength="40" autocomplete="name"></label>

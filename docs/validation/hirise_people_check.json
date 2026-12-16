@@ -1,0 +1,42 @@
+{
+ "scheme": "each scene scored by a model trained on the other scenes only",
+ "labels": "people's labels where given (weight 5), the DTM test's elsewhere",
+ "scenes": {
+  "ESP_016287_2205": {
+   "labelled_by_people": 137,
+   "craters_by_people": 4,
+   "auc": 0.88,
+   "crater_ranks": [
+    5,
+    7,
+    9,
+    53
+   ],
+   "dtm_test_precision": 0.061,
+   "dtm_test_recall": 1.0,
+   "precision_top_10": 0.3,
+   "auc_order_with_dtm_depth": 0.921,
+   "precision_top_10_order": 0.3
+  },
+  "ESP_033653_2225": {
+   "labelled_by_people": 139,
+   "craters_by_people": 8,
+   "auc": 0.838,
+   "crater_ranks": [
+    1,
+    3,
+    6,
+    24,
+    29,
+    33,
+    41,
+    69
+   ],
+   "dtm_test_precision": 0.167,
+   "dtm_test_recall": 1.0,
+   "precision_top_10": 0.3,
+   "auc_order_with_dtm_depth": 0.921,
+   "precision_top_10_order": 0.4
+  }
+ }
+}

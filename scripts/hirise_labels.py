@@ -382,22 +382,43 @@ def cmd_chips(args: argparse.Namespace) -> None:
 
     if args.n < 1 or args.d_min <= 0:
         sys.exit("need --n >= 1 and --d-min > 0")
+    if not 0 <= args.random_share < 1:
+        sys.exit("--random-share must be in [0, 1)")
     img, dtm, _, px, sun = read_scene(args.folder)
     s = np.load(CACHE / f"{args.folder.name}.npz")
     big = np.flatnonzero((s["diameter_m"] >= args.d_min) & (s["label"] >= -1))
     keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], s["score"][big])]
     rng = np.random.default_rng(args.seed)
-    # Every DTM crater (rare) and an equal share of the rest, so the set is not all brain coral.
-    crater = keep[s["label"][keep] == 1]
-    rest = keep[s["label"][keep] != 1]
-    n_rest = max(0, args.n - min(crater.size, args.n // 2))
-    pick = np.concatenate(
-        [
-            rng.permutation(crater)[: args.n // 2],
-            rng.choice(rest, size=min(n_rest, rest.size), replace=False),
-        ]
-    )
-    pick = rng.permutation(pick)
+    p_file = CACHE / f"{args.folder.name}_order.npy"
+    if args.ranked:
+        if not p_file.exists():
+            sys.exit(f"{p_file} missing: run `hirise_labels.py rank` first")
+        prob = np.load(p_file)
+        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], prob[big])]
+        done = human_labels(args.labels) if args.labels else {}
+        keep = np.array([i for i in keep if f"{args.folder.name}:{i}" not in done], dtype=int)
+        # Most likely craters first, plus a random share of the rest so the precision of the
+        # low-probability tail can be measured too; all shown in order of probability.
+        order = keep[np.argsort(-prob[keep])]
+        n_top = int(round(args.n * (1 - args.random_share)))
+        top, tail = order[:n_top], order[n_top:]
+        extra = rng.choice(tail, size=min(args.n - n_top, tail.size), replace=False)
+        pick = np.concatenate([top, extra])
+        pick = pick[np.argsort(-prob[pick])]
+    else:
+        prob = None
+        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], s["score"][big])]
+        # Every DTM crater (rare) and an equal share of the rest, so the set is not all coral.
+        crater = keep[s["label"][keep] == 1]
+        rest = keep[s["label"][keep] != 1]
+        n_rest = max(0, args.n - min(crater.size, args.n // 2))
+        pick = np.concatenate(
+            [
+                rng.permutation(crater)[: args.n // 2],
+                rng.choice(rest, size=min(n_rest, rest.size), replace=False),
+            ]
+        )
+        pick = rng.permutation(pick)
     chips, items = [], []
     for i in pick:
         ch = _chip(img, dtm, px, sun, s["row"][i], s["col"][i], s["diameter_m"][i])
@@ -430,6 +451,7 @@ def cmd_chips(args: argparse.Namespace) -> None:
         "crop_over_diameter": 3.2,
         "columns": SPRITE_COLS,
         "items": items,
+        "order": "most likely craters first" if args.ranked else "random",
     }
     olbl = next(args.folder.glob("*_RED_[CD]_01_ORTHO.LBL")).read_text(errors="replace")
     lat = [float(label_value(olbl, f"{k}_LATITUDE")) for k in ("MINIMUM", "MAXIMUM")]
@@ -444,6 +466,96 @@ def cmd_chips(args: argparse.Namespace) -> None:
         index[-1]["n"] = len(m["items"])
     (args.out / "index.json").write_text(json.dumps(index, indent=1))
     print(f"{args.folder.name}: {len(items)} chips")
+
+
+def training_labels(scenes: dict[str, dict], human: dict[str, int]) -> None:
+    """y per scene: a person's label where there is one, else the DTM's (-1 and -2: unused)."""
+    for name, s in scenes.items():
+        y = s["label"].copy()
+        mine = []
+        for i in range(len(y)):
+            lab = human.get(f"{name}:{i}")
+            if lab is not None:
+                y[i] = lab
+                mine.append(i)
+        s["y"] = y
+        s["human_idx"] = np.array(mine, dtype=int)
+
+
+def _auc(p: np.ndarray, y: np.ndarray) -> float:
+    """ROC area: the chance that a crater outranks a non-crater (ties count half)."""
+    pos, neg = p[y == 1], p[y == 0]
+    gt = (pos[:, None] > neg[None, :]).sum() + 0.5 * (pos[:, None] == neg[None, :]).sum()
+    return float(gt / (pos.size * neg.size))
+
+
+def _percentile(v: np.ndarray) -> np.ndarray:
+    return np.argsort(np.argsort(v)) / max(1, len(v) - 1)
+
+
+def cmd_rank(args: argparse.Namespace) -> None:
+    """Crater probability of every candidate from a model that never saw its scene; the order of
+    the next label set. Labels: people's where given, the DTM test's elsewhere."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    scenes = load_scenes()
+    human = human_labels(args.labels) if args.labels else {}
+    training_labels(scenes, human)
+    report: dict = {
+        "scheme": "each scene scored by a model trained on the other scenes only",
+        "labels": "people's labels where given (weight 5), the DTM test's elsewhere",
+        "scenes": {},
+    }
+    for held in scenes:
+        train = [s for n, s in scenes.items() if n != held]
+        x = np.concatenate([s["features"][s["y"] >= 0] for s in train])
+        y = np.concatenate([s["y"][s["y"] >= 0] for s in train])
+        # A person's label counts five DTM labels: the DTM test is wrong on most brain coral.
+        w = np.concatenate(
+            [
+                np.where(np.isin(np.flatnonzero(s["y"] >= 0), s["human_idx"]), 5.0, 1.0)
+                for s in train
+            ]
+        )
+        clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
+        clf.fit(x, y, sample_weight=w)
+        p = clf.predict_proba(scenes[held]["features"])[:, 1]
+        np.save(CACHE / f"{held}_p.npy", p)
+        # Order of the label set: the mean percentile of the image model's p and the DTM depth,
+        # zero where the DTM test says "not" (it passed all of the first 12 craters people found).
+        depth = np.nan_to_num(scenes[held]["morph"][:, 0], nan=-1.0)
+        order = (_percentile(p) + _percentile(depth)) / 2 * (scenes[held]["label"] != 0)
+        np.save(CACHE / f"{held}_order.npy", order)
+        msg = f"{held}: median p {np.median(p):.3f}, p >= 0.5: {int(np.sum(p >= 0.5))}"
+        k = np.array([i for i in range(len(p)) if f"{held}:{i}" in human], dtype=int)
+        if k.size:
+            yy = np.array([human[f"{held}:{i}"] for i in k])
+            ok = yy >= 0
+            if ok.any() and 0 < yy[ok].sum() < ok.sum():
+                pk, yk = p[k][ok], yy[ok]
+                rank = np.argsort(np.argsort(-pk))
+                msg += f"; people's craters rank {sorted(rank[yk == 1].tolist())} of {ok.sum()}"
+                dtm = scenes[held]["label"][k][ok]
+                report["scenes"][held] = {
+                    "labelled_by_people": int(ok.sum()),
+                    "craters_by_people": int(yk.sum()),
+                    "auc": round(_auc(pk, yk), 3),
+                    "crater_ranks": sorted(int(r) + 1 for r in rank[yk == 1]),
+                    "dtm_test_precision": round(float(np.mean(yk[dtm == 1])), 3)
+                    if (dtm == 1).any()
+                    else None,
+                    "dtm_test_recall": round(float(np.mean(dtm[yk == 1] == 1)), 3),
+                    "precision_top_10": round(float(np.mean(yk[np.argsort(-pk)[:10]])), 3),
+                    "auc_order_with_dtm_depth": round(_auc(order[k][ok], yk), 3),
+                    "precision_top_10_order": round(
+                        float(np.mean(yk[np.argsort(-order[k][ok])[:10]])), 3
+                    ),
+                }
+        print(msg, flush=True)
+    if report["scenes"]:
+        out = Path("docs/validation/hirise_people_check.json")
+        out.write_text(json.dumps(report, indent=1))
+        print(json.dumps(report, indent=1))
 
 
 def cmd_summary(args: argparse.Namespace) -> None:
@@ -529,6 +641,9 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--labels", type=int, nargs="+", default=[1, 0, -1], choices=[1, 0, -1])
     m.add_argument("--cols", type=int, default=8, help="candidates per row")
     m.set_defaults(func=cmd_mosaic)
+    rk = sub.add_parser("rank")
+    rk.add_argument("--labels", type=Path, nargs="*", help="label CSVs from the Label HiRISE tab")
+    rk.set_defaults(func=cmd_rank)
     su = sub.add_parser("summary")
     su.add_argument("--out", type=Path, default=Path("docs/validation/hirise_dtm_labels.json"))
     su.set_defaults(func=cmd_summary)
@@ -538,6 +653,9 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("--n", type=int, default=150, help="chips per scene")
     ch.add_argument("--d-min", type=float, default=80.0)
     ch.add_argument("--seed", type=int, default=0)
+    ch.add_argument("--ranked", action="store_true", help="order by `rank` probability")
+    ch.add_argument("--random-share", type=float, default=0.2, help="random share when ranked")
+    ch.add_argument("--labels", type=Path, nargs="*", help="label CSVs: these ids are left out")
     ch.set_defaults(func=cmd_chips)
     args = ap.parse_args(argv)
     args.func(args)
