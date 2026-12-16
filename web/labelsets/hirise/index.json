@@ -1,0 +1,18 @@
+[
+ {
+  "scene": "ESP_016287_2205",
+  "terrain": "Lineated valley floor north of Arabia",
+  "lat_deg": 40.05,
+  "lon_deg": 15.52,
+  "dtm": "DTEED_077488_2205_016287_2205_A01",
+  "n": 141
+ },
+ {
+  "scene": "PSP_001410_2210",
+  "terrain": "Layered deposits in a crater, Utopia Planitia",
+  "lat_deg": 40.8,
+  "lon_deg": 99.5,
+  "dtm": "DTEEC_002175_2210_001410_2210_A01",
+  "n": 142
+ }
+]

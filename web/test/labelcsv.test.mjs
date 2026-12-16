@@ -1,0 +1,28 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cycle, fromCsv, toCsv } from "../js/analyze/labelcsv.js";
+
+const items = [
+  { id: "PSP_001410_2210:12", row: 10.5, col: 20, diameter_m: 124 },
+  { id: "ESP_016287_2205:7", row: 1, col: 2, diameter_m: 99.5 },
+];
+
+test("click cycles through the three labels and back", () => {
+  assert.deepEqual([cycle(undefined), cycle(1), cycle(0), cycle(-1)], [1, 0, -1, undefined]);
+});
+
+test("CSV round trip keeps every label and quotes the name", () => {
+  const labels = { "PSP_001410_2210:12": 1, "ESP_016287_2205:7": -1 };
+  const csv = toCsv(labels, items, 'K, "P"', "2026-12-16T00:00:00Z");
+  assert.match(csv, /^id,scene,row,col,diameter_m,label,labeller,time\n/);
+  assert.match(csv, /PSP_001410_2210:12,PSP_001410_2210,10.5,20,124,1,"K, ""P""",/);
+  assert.deepEqual(fromCsv(csv.replace(/"K, ""P"""/g, "K")).labels, labels);
+});
+
+test("unknown ids are not exported; malformed rows are skipped on import", () => {
+  assert.equal(toCsv({ "XYZ:1": 1 }, items, "").trim().split("\n").length, 1);
+  const { labels, skipped } = fromCsv("id,label\nPSP_001410_2210:3,0\nbad,1\nPSP_001410_2210:4,7\n");
+  assert.deepEqual(labels, { "PSP_001410_2210:3": 0 });
+  assert.equal(skipped, 2);
+  assert.throws(() => fromCsv("a,b\n1,2\n"), /columns id and label/);
+});

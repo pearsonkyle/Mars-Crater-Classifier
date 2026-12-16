@@ -13,6 +13,7 @@
   <button data-tab="image" role="tab">Image</button>
   <button data-tab="age" role="tab">Age diagram</button>
   <button data-tab="count" role="tab">Age from a count</button>
+  <button data-tab="label" role="tab">Label HiRISE</button>
 </div>
 
 <section id="tab-image" class="workspace">
@@ -156,6 +157,30 @@
   <label style="margin-top:12px;max-width:560px">Morgan et al. (2025) Table 1 <select id="preset"><option value="">Choose a row…</option></select></label>
   <p id="count-out" class="result" aria-live="polite"></p>
   <canvas id="count-pdf" class="plot" width="1800" height="560" aria-label="Probability of the model age"></canvas>
+</section>
+<section id="tab-label" class="page" hidden>
+  <h1>Label HiRISE craters</h1>
+  <p class="lede">Candidates from HiRISE scenes of lineated valley fill, debris aprons and crater fill, each shown as the image
+    (left) and the stereo DTM lit from the same sun (right), with the candidate's circle. Is it an impact crater of about that size?
+    Your labels train and test the HiRISE classifier: the stereo topography alone cannot tell small craters from brain coral cells.</p>
+  <div class="row label-bar">
+    <label>Scene <select id="ls-scene"></select></label>
+    <label>Your name or initials <input id="ls-who" type="text" maxlength="40" autocomplete="name"></label>
+    <span id="ls-progress" class="small" aria-live="polite"></span>
+  </div>
+  <p class="hint small keys">Click a candidate to cycle <b>crater</b> → <b>not</b> → <b>can't tell</b> → unlabelled, or use the keys:
+    arrows move, <kbd>Y</kbd> crater, <kbd>N</kbd> not, <kbd>U</kbd> can't tell, <kbd>C</kbd> hides the circles,
+    <kbd>Space</kbd> labels every unlabelled one on the page "not" and goes on. Labels stay in this browser until you export them.</p>
+  <div id="ls-grid" class="ls-grid" role="grid" aria-label="Candidates to label"></div>
+  <div class="row">
+    <button class="secondary" id="ls-prev" type="button">Previous page</button>
+    <button class="primary" id="ls-next" type="button">Next page</button>
+    <button class="secondary" id="ls-export" type="button">Export labels (CSV)</button>
+    <label class="filebtn secondary">Import labels <input id="ls-import" type="file" accept=".csv"></label>
+  </div>
+  <p class="hint small">Send the CSV to the repository (<code>data/reference/hirise_labels/</code>);
+    <code>python scripts/hirise_labels.py train --labels data/reference/hirise_labels/*.csv</code> retrains on them, leaving one scene out.
+    The DTM's own verdict is hidden here so it cannot sway yours.</p>
 </section>
 <script type="module" src="../js/analyze/main.js"></script>
 </body>

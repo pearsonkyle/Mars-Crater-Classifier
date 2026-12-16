@@ -27,3 +27,18 @@ label.inline input[type=number] { width: 70px; min-height: 32px; }
   .side { border-right: none; }
   #view { height: 70vh; }
 }
+
+/* ---- HiRISE label set ---- */
+.label-bar { align-items: end; gap: 16px; flex-wrap: wrap; }
+.ls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 12px 0; }
+.ls-item { position: relative; background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 4px; cursor: pointer; }
+.ls-item:focus-visible { outline: 2px solid var(--model); outline-offset: 2px; }
+.ls-item canvas { width: 100%; height: auto; display: block; border-radius: 4px; image-rendering: auto; }
+.ls-item .ls-cap { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); padding: 2px 4px 0; }
+.ls-item[data-label="1"] { border-color: var(--ok); }
+.ls-item[data-label="0"] { border-color: var(--bad); }
+.ls-item[data-label="-1"] { border-color: var(--warn); }
+.ls-item[data-label="1"] .ls-tag { color: var(--ok); }
+.ls-item[data-label="0"] .ls-tag { color: var(--bad); }
+.ls-item[data-label="-1"] .ls-tag { color: var(--warn); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; }

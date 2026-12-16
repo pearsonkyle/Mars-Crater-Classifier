@@ -386,7 +386,7 @@ $("import-labels").addEventListener("change", async () => {
 });
 
 // ---- age diagram ------------------------------------------------------------------------------
-const tabs = mountTabs(document.querySelector(".page-tabs"), (name) => { if (name === "age") updateAge(); if (name === "image") viewer.resize(); });
+const tabs = mountTabs(document.querySelector(".page-tabs"), (name) => { if (name === "label") import("./labelset.js").then((m) => m.mountLabelSet()); if (name === "age") updateAge(); if (name === "image") viewer.resize(); });
 $("to-age").addEventListener("click", () => { history.replaceState(null, "", "#age"); tabs("age"); });
 
 function completenessFactor(dM, px) {
