@@ -164,10 +164,13 @@
     (left) and the stereo DTM lit from the same sun (right), with the candidate's circle. Is it an impact crater of about that size?
     Your labels train and test the HiRISE classifier: the stereo topography alone cannot tell small craters from brain coral cells.
     Candidates come most likely first (a model trained on earlier labels by people, with the DTM, that never saw the scene); a random fifth of the rest is mixed in so the
-    unlikely end is checked too. Candidates already labelled in the repository are left out.</p>
+    unlikely end is checked too. Candidates already labelled in the repository are left out.
+    The sets marked "for a count" hold every candidate of a scene at that size: labelled through, they give a crater count and an age
+    for brain coral and the ground around it.</p>
   <div class="row label-bar">
     <label>Scene <select id="ls-scene"></select></label>
     <label>Your name or initials <input id="ls-who" type="text" maxlength="40" autocomplete="name"></label>
+    <label>Per page <select id="ls-per"><option>12</option><option>24</option><option>48</option></select></label>
     <span id="ls-progress" class="small" aria-live="polite"></span>
   </div>
   <p class="hint small keys">Click a candidate to cycle <b>crater</b> → <b>not</b> → <b>can't tell</b> → unlabelled, or use the keys:

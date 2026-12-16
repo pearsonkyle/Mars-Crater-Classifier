@@ -5,7 +5,19 @@
   "lat_deg": 40.05,
   "lon_deg": 15.52,
   "dtm": "DTEED_077488_2205_016287_2205_A01",
-  "n": 140
+  "n": 140,
+  "file": "ESP_016287_2205",
+  "set": "sample"
+ },
+ {
+  "scene": "ESP_016287_2205",
+  "terrain": "Lineated valley floor north of Arabia",
+  "lat_deg": 40.05,
+  "lon_deg": 15.52,
+  "dtm": "DTEED_077488_2205_016287_2205_A01",
+  "n": 484,
+  "file": "ESP_016287_2205_all150",
+  "set": "every candidate \u2265 150 m, for a count"
  },
  {
   "scene": "ESP_033653_2225",
@@ -13,7 +25,19 @@
   "lat_deg": 42.09,
   "lon_deg": 18.51,
   "dtm": "DTEEC_033653_2225_033363_2225_A01",
-  "n": 140
+  "n": 140,
+  "file": "ESP_033653_2225",
+  "set": "sample"
+ },
+ {
+  "scene": "ESP_033653_2225",
+  "terrain": "Ice-rich lobate debris apron",
+  "lat_deg": 42.09,
+  "lon_deg": 18.51,
+  "dtm": "DTEEC_033653_2225_033363_2225_A01",
+  "n": 427,
+  "file": "ESP_033653_2225_all150",
+  "set": "every candidate \u2265 150 m, for a count"
  },
  {
   "scene": "ESP_036118_2120",
@@ -21,7 +45,9 @@
   "lat_deg": 31.77,
   "lon_deg": 45.77,
   "dtm": "DTEEC_036118_2120_036751_2120_A01",
-  "n": 142
+  "n": 142,
+  "file": "ESP_036118_2120",
+  "set": "sample"
  },
  {
   "scene": "ESP_042725_2210",
@@ -29,7 +55,9 @@
   "lat_deg": 40.96,
   "lon_deg": 34.62,
   "dtm": "DTEED_042725_2210_042435_2210_A01",
-  "n": 146
+  "n": 146,
+  "file": "ESP_042725_2210",
+  "set": "sample"
  },
  {
   "scene": "ESP_062519_2210",
@@ -37,7 +65,9 @@
   "lat_deg": 40.42,
   "lon_deg": 15.47,
   "dtm": "DTEEC_062519_2210_062730_2210_A01",
-  "n": 140
+  "n": 140,
+  "file": "ESP_062519_2210",
+  "set": "sample"
  },
  {
   "scene": "ESP_079099_2240",
@@ -45,7 +75,9 @@
   "lat_deg": 43.69,
   "lon_deg": 309.32,
   "dtm": "DTEEC_079099_2240_078954_2240_A01",
-  "n": 137
+  "n": 137,
+  "file": "ESP_079099_2240",
+  "set": "sample"
  },
  {
   "scene": "PSP_001410_2210",
@@ -53,7 +85,19 @@
   "lat_deg": 40.8,
   "lon_deg": 99.5,
   "dtm": "DTEEC_002175_2210_001410_2210_A01",
-  "n": 132
+  "n": 132,
+  "file": "PSP_001410_2210",
+  "set": "sample"
+ },
+ {
+  "scene": "PSP_001410_2210",
+  "terrain": "Layered deposits in a crater, Utopia Planitia",
+  "lat_deg": 40.8,
+  "lon_deg": 99.5,
+  "dtm": "DTEEC_002175_2210_001410_2210_A01",
+  "n": 448,
+  "file": "PSP_001410_2210_all150",
+  "set": "every candidate \u2265 150 m, for a count"
  },
  {
   "scene": "PSP_007795_2175",
@@ -61,6 +105,8 @@
   "lat_deg": 37.35,
   "lon_deg": 24.64,
   "dtm": "DTEEC_007795_2175_009588_2175_U01",
-  "n": 144
+  "n": 144,
+  "file": "PSP_007795_2175",
+  "set": "sample"
  }
 ]

@@ -390,7 +390,17 @@ def cmd_chips(args: argparse.Namespace) -> None:
     keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], s["score"][big])]
     rng = np.random.default_rng(args.seed)
     p_file = CACHE / f"{args.folder.name}_order.npy"
-    if args.ranked:
+    if args.complete:
+        if not p_file.exists():
+            sys.exit(f"{p_file} missing: run `hirise_labels.py rank` first")
+        prob = np.load(p_file)
+        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], prob[big])]
+        done = human_labels(args.labels) if args.labels else {}
+        # Every candidate of the scene at this size (one per crater), so that the labels give a
+        # count; those already labelled count from the label files and are not shown again.
+        pick = np.array([i for i in keep if f"{args.folder.name}:{i}" not in done], dtype=int)
+        pick = pick[np.argsort(-prob[pick])]
+    elif args.ranked:
         if not p_file.exists():
             sys.exit(f"{p_file} missing: run `hirise_labels.py rank` first")
         prob = np.load(p_file)
@@ -442,7 +452,8 @@ def cmd_chips(args: argparse.Namespace) -> None:
         r, c = divmod(k, SPRITE_COLS)
         sheet[r * CHIP : (r + 1) * CHIP, c * 2 * CHIP : (c + 1) * 2 * CHIP] = ch
     args.out.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(sheet).save(args.out / f"{args.folder.name}.jpg", quality=80)
+    stem = f"{args.folder.name}_all{int(args.d_min)}" if args.complete else args.folder.name
+    Image.fromarray(sheet).save(args.out / f"{stem}.jpg", quality=80 if not args.complete else 72)
     meta = {
         "scene": args.folder.name,
         "pixel_m": float(px),
@@ -451,19 +462,24 @@ def cmd_chips(args: argparse.Namespace) -> None:
         "crop_over_diameter": 3.2,
         "columns": SPRITE_COLS,
         "items": items,
-        "order": "most likely craters first" if args.ranked else "random",
+        "order": "most likely craters first" if args.ranked or args.complete else "random",
+        "set": f"every candidate ≥ {args.d_min:.0f} m, for a count" if args.complete else "sample",
+        "file": stem,
+        "already_labelled": int(len(keep) - len(pick)) if args.complete else 0,
     }
     olbl = next(args.folder.glob("*_RED_[CD]_01_ORTHO.LBL")).read_text(errors="replace")
     lat = [float(label_value(olbl, f"{k}_LATITUDE")) for k in ("MINIMUM", "MAXIMUM")]
     lon = [float(label_value(olbl, f"{k}_LONGITUDE")) for k in ("WESTERNMOST", "EASTERNMOST")]
     meta["lat_deg"], meta["lon_deg"] = round(sum(lat) / 2, 2), round(sum(lon) / 2, 2)
     meta["dtm"], meta["terrain"] = SCENES.get(args.folder.name, ("", "HiRISE scene"))
-    (args.out / f"{args.folder.name}.json").write_text(json.dumps(meta))
+    (args.out / f"{stem}.json").write_text(json.dumps(meta))
     index = []
     for f in sorted(args.out.glob("*_*_*.json")):
         m = json.loads(f.read_text())
         index.append({k: m[k] for k in ("scene", "terrain", "lat_deg", "lon_deg", "dtm")})
         index[-1]["n"] = len(m["items"])
+        index[-1]["file"] = m.get("file", m["scene"])
+        index[-1]["set"] = m.get("set", "sample")
     (args.out / "index.json").write_text(json.dumps(index, indent=1))
     print(f"{args.folder.name}: {len(items)} chips")
 
@@ -623,6 +639,152 @@ def cmd_dtmfeatures(args: argparse.Namespace) -> None:
             print(line, flush=True)
 
 
+def _erode(a: np.ndarray, steps: int) -> np.ndarray:
+    """Binary erosion by ``steps`` cells (3 x 3), cells off the grid counting as false."""
+    a = a.copy()
+    for _ in range(steps):
+        p = np.pad(a, 1, constant_values=False)
+        a = np.logical_and.reduce(
+            [
+                p[1 + dy : p.shape[0] - 1 + dy, 1 + dx : p.shape[1] - 1 + dx]
+                for dy in (-1, 0, 1)
+                for dx in (-1, 0, 1)
+            ]
+        )
+    return a
+
+
+def region_grids(folder: Path, d_min: float, mask_dir: Path, scenes_json: Path, block: int = 16):
+    """Blocks of ``block`` DTM posts that count, inside and outside brain coral.
+
+    A block counts when every post in it has data and it lies more than 1.6 d_min from missing
+    data (a candidate there can be shown and labelled). The brain coral mask (a coarse grid
+    stretched over the scene's 25 cm RED_A ortho; map coordinates from scenes.json) is read at
+    each block's centre; inside and outside are taken more than one mask cell from the mask's
+    edge, as in the rock survey.
+    """
+    from PIL import Image
+
+    meta = json.loads(scenes_json.read_text())[folder.name]
+    mask = np.array(Image.open(mask_dir / meta["mask_file"])) > 0
+    olbl = next(folder.glob("*_RED_[CD]_01_ORTHO.LBL")).read_text(errors="replace")
+    scale = float(label_value(olbl, "MAP_SCALE"))
+    loff = float(label_value(olbl, "LINE_PROJECTION_OFFSET"))
+    soff = float(label_value(olbl, "SAMPLE_PROJECTION_OFFSET"))
+    dtm, px = read_dtm(next(folder.glob("DTEE*_*.IMG")))
+    ny, nx = dtm.shape[0] // block, dtm.shape[1] // block
+    ok = np.isfinite(dtm[: ny * block, : nx * block]).reshape(ny, block, nx, block).all(axis=(1, 3))
+    ok = _erode(ok, int(np.ceil(1.6 * d_min / px / block)))
+    rows = (np.arange(ny) + 0.5) * block
+    cols = (np.arange(nx) + 0.5) * block
+    x = (cols - soff) * scale
+    y = (loff - rows) * scale
+    sa, x0, y0 = meta["image_transform"][0], meta["image_transform"][2], meta["image_transform"][5]
+    h, w = meta["image_shape"]
+    mi = np.floor((y0 - y) / sa * mask.shape[0] / h).astype(int)
+    mj = np.floor((x - x0) / sa * mask.shape[1] / w).astype(int)
+    inside_m, outside_m = _erode(mask, 1), _erode(~mask, 1)
+    on = (
+        (mi[:, None] >= 0)
+        & (mi[:, None] < mask.shape[0])
+        & (mj[None, :] >= 0)
+        & (mj[None, :] < mask.shape[1])
+    )
+    mi_c = np.clip(mi, 0, mask.shape[0] - 1)
+    mj_c = np.clip(mj, 0, mask.shape[1] - 1)
+    inside = ok & on & inside_m[mi_c[:, None], mj_c[None, :]]
+    outside = ok & on & outside_m[mi_c[:, None], mj_c[None, :]]
+    return inside, outside, block, px
+
+
+def _in_region(idx: np.ndarray, s: dict, region: np.ndarray, block: int) -> np.ndarray:
+    """The candidates of ``idx`` whose centre lies in a counted block of ``region``."""
+    if not idx.size:
+        return idx
+    i, j = (s["row"][idx] // block).astype(int), (s["col"][idx] // block).astype(int)
+    ok = (i < region.shape[0]) & (j < region.shape[1])
+    return idx[ok][region[i[ok], j[ok]]]
+
+
+def cmd_count(args: argparse.Namespace) -> None:
+    """Crater counts by people inside and outside brain coral, and Poisson ages."""
+    import csv
+
+    from marscrater.chronology import poisson_age
+
+    if not 0 < args.d_min < args.d_max:
+        sys.exit("need 0 < --d-min < --d-max")
+    human = human_labels(args.labels) if args.labels else {}
+    if not human:
+        sys.exit("--labels: no labels by people given")
+    rows = []
+    for folder in args.folders:
+        inside, outside, block, px = region_grids(
+            folder, args.d_min, args.mask_dir, args.scenes_json
+        )
+        s = np.load(CACHE / f"{folder.name}.npz")
+        prob = np.load(CACHE / f"{folder.name}_order.npy")
+        big = np.flatnonzero(
+            (s["diameter_m"] >= args.d_min) & (s["diameter_m"] < args.d_max) & (s["label"] >= -1)
+        )
+        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], prob[big])]
+        bi = (s["row"][keep] // block).astype(int)
+        bj = (s["col"][keep] // block).astype(int)
+        inb = (bi < inside.shape[0]) & (bj < inside.shape[1])
+        bi, bj, keep = bi[inb], bj[inb], keep[inb]
+        # People's craters: labelled 1 anywhere among this scene's candidates in the size range
+        # (a crater labelled at another scale of the same place counts once, by dedupe).
+        yes = np.array([i for i in big if human.get(f"{folder.name}:{i}") == 1], dtype=int)
+        yes = (
+            yes[dedupe(s["row"][yes], s["col"][yes], s["diameter_m"][yes], prob[yes])]
+            if yes.size
+            else yes
+        )
+        unsure = np.array([i for i in big if human.get(f"{folder.name}:{i}") == -1], dtype=int)
+        lat = json.loads((Path("web/labelsets/hirise") / f"{folder.name}.json").read_text())
+        out = {
+            "tile": folder.name,
+            "lat": lat.get("lat_deg"),
+            "lon": lat.get("lon_deg"),
+            "d_min_m": args.d_min,
+        }
+        flags = []
+        for name, region in (("inside", inside), ("outside", outside)):
+            area = float(region.sum()) * (block * px / 1e3) ** 2
+            n = int(_in_region(yes, s, region, block).size)
+            n_unsure = int(_in_region(unsure, s, region, block).size)
+            cand = _in_region(keep, s, region, block)
+            labelled = np.mean([f"{folder.name}:{i}" in human for i in cand]) if cand.size else 0.0
+            out[f"area_{name}_km2"] = round(area, 2)
+            out[f"n_{name}"] = n
+            out[f"n_unsure_{name}"] = n_unsure
+            out[f"candidates_labelled_{name}"] = round(float(labelled), 3)
+            if area > 0:
+                age = poisson_age(n, args.d_min, args.d_max, area)
+                out[f"age_{name}_ma"] = round(age.median_ma, 3)
+                out[f"age_{name}_lo_ma"] = round(age.lower_ma, 3)
+                out[f"age_{name}_hi_ma"] = round(age.upper_ma, 3)
+            if labelled < 0.98:
+                flags.append(f"{name}: only {labelled:.0%} of candidates labelled")
+        flags.append(
+            "first-stage recall on HiRISE not measured: craters the detector missed are not counted"
+        )
+        out["trust"] = (
+            "not trustworthy"
+            if any("only" in f for f in flags)
+            else "hand count of detected candidates"
+        )
+        out["notes"] = "; ".join(flags)
+        rows.append(out)
+        print(json.dumps(out), flush=True)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    print(f"wrote {args.out}")
+
+
 def cmd_summary(args: argparse.Namespace) -> None:
     """Per scene: DTM labels against chance; the eye check of data/reference/visual_check.csv."""
     import csv
@@ -713,6 +875,15 @@ def main(argv: list[str] | None = None) -> int:
     rk = sub.add_parser("rank")
     rk.add_argument("--labels", type=Path, nargs="*", help="label CSVs from the Label HiRISE tab")
     rk.set_defaults(func=cmd_rank)
+    co = sub.add_parser("count")
+    co.add_argument("folders", nargs="+", type=Path)
+    co.add_argument("--labels", type=Path, nargs="+", required=True)
+    co.add_argument("--mask-dir", type=Path, required=True, help="brain coral masks (PNG)")
+    co.add_argument("--scenes-json", type=Path, required=True, help="map transform of each mask")
+    co.add_argument("--d-min", type=float, default=150.0)
+    co.add_argument("--d-max", type=float, default=10000.0)
+    co.add_argument("--out", type=Path, default=Path("docs/validation/hirise_counts.csv"))
+    co.set_defaults(func=cmd_count)
     su = sub.add_parser("summary")
     su.add_argument("--out", type=Path, default=Path("docs/validation/hirise_dtm_labels.json"))
     su.set_defaults(func=cmd_summary)
@@ -723,6 +894,7 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("--d-min", type=float, default=80.0)
     ch.add_argument("--seed", type=int, default=0)
     ch.add_argument("--ranked", action="store_true", help="order by `rank` probability")
+    ch.add_argument("--complete", action="store_true", help="every candidate >= --d-min")
     ch.add_argument("--random-share", type=float, default=0.2, help="random share when ranked")
     ch.add_argument("--labels", type=Path, nargs="*", help="label CSVs: these ids are left out")
     ch.set_defaults(func=cmd_chips)

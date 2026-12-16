@@ -8,3 +8,4 @@ data/cache/
 *.IMG
 /tmp/
 _site/
+data/ctx_ez/

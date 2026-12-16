@@ -5,7 +5,7 @@ import { download } from "../site/plots.js";
 const BASE = new URL("../../labelsets/hirise/", import.meta.url);
 const KEY = "mcc-hirise-labels";
 const WHO = "mcc-labeller";
-const PER_PAGE = 12;
+let PER_PAGE = 12;
 let mounted = false;
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -26,7 +26,12 @@ export async function mountLabelSet() {
     progress.textContent = "The label set could not be loaded.";
     return;
   }
-  for (const s of scenes) sel.append(new Option(`${s.scene} · ${s.terrain}`, s.scene));
+  // Count sets (every candidate of a size) first: they give crater ages.
+  scenes.sort((a, b) => (b.set !== "sample") - (a.set !== "sample"));
+  for (const s of scenes) {
+    const what = s.set === "sample" ? s.terrain : `${s.set} (${s.n})`;
+    sel.append(new Option(`${s.scene} · ${what}`, s.file || s.scene));
+  }
   let meta = null, sprite = null, page = 0, focus = 0, circles = true;
 
   const pages = () => Math.ceil(meta.items.length / PER_PAGE);
@@ -35,7 +40,7 @@ export async function mountLabelSet() {
     const done = meta.items.filter((it) => it.id in labels).length;
     const all = Object.keys(labels).length;
     const order = meta.order === "random" ? "random order" : "most likely craters first";
-    progress.textContent = `Page ${page + 1} of ${pages()} · ${order} · ${done} of ${meta.items.length} labelled in this scene · ${all} in all`;
+    progress.textContent = `Page ${page + 1} of ${pages()} · ${order} · ${done} of ${meta.items.length} labelled in this set · ${all} in all`;
   };
 
   function drawChip(cv, k) {
@@ -94,11 +99,12 @@ export async function mountLabelSet() {
   }
   const go = (d) => { page = Math.max(0, Math.min(pages() - 1, page + d)); focus = 0; render(); };
   sel.addEventListener("change", () => open(sel.value));
+  $("ls-per").addEventListener("change", (e) => { PER_PAGE = Number(e.target.value) || 12; page = 0; focus = 0; render(); });
   $("ls-next").addEventListener("click", () => go(1));
   $("ls-prev").addEventListener("click", () => go(-1));
   $("ls-export").addEventListener("click", async () => {
     const all = [];
-    for (const s of scenes) all.push(...(await (await fetch(new URL(`${s.scene}.json`, BASE))).json()).items);
+    for (const s of scenes) all.push(...(await (await fetch(new URL(`${s.file || s.scene}.json`, BASE))).json()).items);
     const name = (who.value.trim() || "anonymous").replace(/[^\w-]+/g, "_");
     download(`hirise_labels_${name}.csv`, toCsv(labels, all, who.value.trim()), "text/csv");
   });
@@ -134,5 +140,5 @@ export async function mountLabelSet() {
     cells.forEach((c, j) => { c.tabIndex = j === focus ? 0 : -1; });
     cells[focus].focus();
   });
-  await open(scenes[0].scene);
+  await open(scenes[0].file || scenes[0].scene);
 }
