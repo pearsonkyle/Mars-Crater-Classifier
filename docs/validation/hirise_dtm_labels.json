@@ -1,0 +1,200 @@
+{
+ "scenes": {
+  "ESP_016287_2205": {
+   "terrain": "Lineated valley floor north of Arabia",
+   "area_km2": 78.2,
+   "candidates": 17084,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.291,
+     "chance_crater_fraction": 0.067,
+     "dtm_craters_per_km2": 21.84
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.091,
+     "chance_crater_fraction": 0.003,
+     "dtm_craters_per_km2": 0.678
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.003,
+     "chance_crater_fraction": 0.002,
+     "dtm_craters_per_km2": 0.013
+    }
+   }
+  },
+  "ESP_033653_2225": {
+   "terrain": "Ice-rich lobate debris apron",
+   "area_km2": 70.1,
+   "candidates": 14814,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.14,
+     "chance_crater_fraction": 0.026,
+     "dtm_craters_per_km2": 9.781
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.041,
+     "chance_crater_fraction": 0.001,
+     "dtm_craters_per_km2": 0.299
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.032,
+     "chance_crater_fraction": 0.002,
+     "dtm_craters_per_km2": 0.1
+    }
+   }
+  },
+  "ESP_036118_2120": {
+   "terrain": "Concentric crater fill, NE Arabia Terra",
+   "area_km2": 40.1,
+   "candidates": 11482,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.09,
+     "chance_crater_fraction": 0.009,
+     "dtm_craters_per_km2": 11.266
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.058,
+     "chance_crater_fraction": 0.004,
+     "dtm_craters_per_km2": 0.773
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.095,
+     "chance_crater_fraction": 0.005,
+     "dtm_craters_per_km2": 0.324
+    }
+   }
+  },
+  "ESP_042725_2210": {
+   "terrain": "Lineated valley floor north of Arabia",
+   "area_km2": 96.4,
+   "candidates": 23577,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.145,
+     "chance_crater_fraction": 0.027,
+     "dtm_craters_per_km2": 14.112
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.175,
+     "chance_crater_fraction": 0.008,
+     "dtm_craters_per_km2": 1.016
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.057,
+     "chance_crater_fraction": 0.002,
+     "dtm_craters_per_km2": 0.166
+    }
+   }
+  },
+  "ESP_062519_2210": {
+   "terrain": "Lineated valley floor north of Arabia",
+   "area_km2": 44.9,
+   "candidates": 10031,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.234,
+     "chance_crater_fraction": 0.043,
+     "dtm_craters_per_km2": 20.11
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.08,
+     "chance_crater_fraction": 0.004,
+     "dtm_craters_per_km2": 0.646
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.058,
+     "chance_crater_fraction": 0.003,
+     "dtm_craters_per_km2": 0.134
+    }
+   }
+  },
+  "ESP_079099_2240": {
+   "terrain": "Concentric crater fill",
+   "area_km2": 40.8,
+   "candidates": 10281,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.104,
+     "chance_crater_fraction": 0.015,
+     "dtm_craters_per_km2": 11.75
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.027,
+     "chance_crater_fraction": 0.0,
+     "dtm_craters_per_km2": 0.343
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.007,
+     "chance_crater_fraction": 0.0,
+     "dtm_craters_per_km2": 0.025
+    }
+   }
+  },
+  "PSP_001410_2210": {
+   "terrain": "Layered deposits in a crater, Utopia Planitia",
+   "area_km2": 60.1,
+   "candidates": 10304,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.111,
+     "chance_crater_fraction": 0.019,
+     "dtm_craters_per_km2": 8.649
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.026,
+     "chance_crater_fraction": 0.001,
+     "dtm_craters_per_km2": 0.316
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.038,
+     "chance_crater_fraction": 0.0,
+     "dtm_craters_per_km2": 0.116
+    }
+   }
+  },
+  "PSP_007795_2175": {
+   "terrain": "Lineated valley fill, Deuteronilus Mensae",
+   "area_km2": 142.6,
+   "candidates": 29557,
+   "by_diameter": {
+    "40-100 m": {
+     "dtm_crater_fraction": 0.048,
+     "chance_crater_fraction": 0.016,
+     "dtm_craters_per_km2": 4.816
+    },
+    "100-200 m": {
+     "dtm_crater_fraction": 0.014,
+     "chance_crater_fraction": 0.001,
+     "dtm_craters_per_km2": 0.168
+    },
+    "200-1000 m": {
+     "dtm_crater_fraction": 0.011,
+     "chance_crater_fraction": 0.0,
+     "dtm_craters_per_km2": 0.042
+    }
+   }
+  }
+ },
+ "eye_check": {
+  "ESP_016287_2205 100-1000 m": {
+   "dtm_craters_checked": 16,
+   "craters_by_eye": 2,
+   "cannot_tell": 4,
+   "not_craters_by_eye": 10
+  },
+  "PSP_001410_2210 40-100 m": {
+   "dtm_craters_checked": 9,
+   "craters_by_eye": 1,
+   "cannot_tell": 0,
+   "not_craters_by_eye": 8
+  },
+  "PSP_001410_2210 100-1000 m": {
+   "dtm_craters_checked": 19,
+   "craters_by_eye": 13,
+   "cannot_tell": 4,
+   "not_craters_by_eye": 2
+  }
+ }
+}

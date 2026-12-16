@@ -21,7 +21,7 @@ The browser runs a port of this package, tested against it to 1e-6. Locally:
 | ![](docs/figures/table1_ages.png) | ![](docs/figures/ctx_vs_annotators.png) |
 | All 22 ages of Morgan et al. (2025) Table 1, recomputed from their counts within 4 %. | CTX, tiles the model never saw: as good as the median of six human annotators on two of four tiles, as the weakest on the others. |
 | ![](docs/figures/ctx_counts.png) | ![](docs/figures/hirise_example.png) |
-| Counts corrected for completeness are right on average but scatter by a factor 1.7 per 25 km tile. | On HiRISE brain coral it is not ready: the template stage marks cells as craters and the CTX classifier does not carry over. HiRISE labels are the next step. |
+| Counts corrected for completeness are right on average but scatter by a factor 1.7 per 25 km tile. | On HiRISE brain coral it is not ready: the template stage marks cells as craters and the CTX classifier does not carry over. Stereo DTMs of eight scenes label craters on smooth ground but are fooled by brain coral cells, so HiRISE needs labels by people: the Analyze page's Label HiRISE tab collects them. |
 
 ## How it works
 
@@ -49,7 +49,8 @@ node --test web/test/*.test.mjs
 ```
 
 Figures and tables: `scripts/ctx_benchmark.py` (candidates, train, humans, export),
-`scripts/hirise_dtm_check.py`, then `scripts/make_figures.py` and `scripts/make_validation.py`.
+`scripts/hirise_dtm_check.py`, `scripts/fetch_hirise.py` and `scripts/hirise_labels.py`
+(candidates, summary, chips, train), then `scripts/make_figures.py` and `scripts/make_validation.py`.
 
 ```python
 from marscrater.detect import detect_craters

@@ -275,6 +275,52 @@ def hirise_section() -> list[str]:
     return out
 
 
+def dtm_label_section() -> list[str]:
+    f = DOCS / "validation/hirise_dtm_labels.json"
+    if not f.exists():
+        return ["Not run yet (`scripts/hirise_labels.py summary`)."]
+    r = json.loads(f.read_text())
+    out = [
+        "| Scene | Terrain | Area (km²) | 40–100 m: crater by DTM (chance) | 100–200 m: crater by DTM"
+        " (chance) | DTM craters ≥ 100 m per km² |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, v in r["scenes"].items():
+        b = v["by_diameter"]
+        lo, mid, hi = b["40-100 m"], b["100-200 m"], b["200-1000 m"]
+        dens = mid["dtm_craters_per_km2"] + hi["dtm_craters_per_km2"]
+        out.append(
+            f"| {name} | {v['terrain']} | {v['area_km2']} |"
+            f" {lo['dtm_crater_fraction']} ({lo['chance_crater_fraction']}) |"
+            f" {mid['dtm_crater_fraction']} ({mid['chance_crater_fraction']}) | {dens:.2f} |"
+        )
+    out += [
+        "",
+        "Check by eye of DTM-labelled craters (`data/reference/visual_check.csv`; Claude, looking at"
+        " the image and the DTM shading side by side; a second look by a geologist is pending):",
+        "",
+        "| Sample | DTM craters checked | Craters by eye | Cannot tell | Not craters |",
+        "|---|---|---|---|---|",
+    ]
+    for k, v in r["eye_check"].items():
+        out.append(
+            f"| {k} | {v['dtm_craters_checked']} | {v['craters_by_eye']} | {v['cannot_tell']} |"
+            f" {v['not_craters_by_eye']} |"
+        )
+    c = DOCS / "validation/hirise_classifier.json"
+    if c.exists():
+        q = json.loads(c.read_text())
+        p5 = q["pooled"]["p>=0.5"]
+        out += [
+            "",
+            f"Image classifier trained on the DTM labels ({q['inputs']}), {q['scheme']}: pooled"
+            f" precision {p5['precision']}, recall {p5['recall']} at p ≥ 0.5 against the held-out"
+            " scene's DTM labels. Since those labels are themselves wrong on brain coral, this"
+            " measures how well the image recovers the DTM test, not crater precision.",
+        ]
+    return out
+
+
 def main() -> int:
     t1, worst = table1()
     lines = [
@@ -348,6 +394,25 @@ def main() -> int:
         " from 12.5 m/pixel CTX to 2 m/pixel HiRISE. Figure: `docs/figures/hirise_example.png`."
         " Counting on HiRISE needs HiRISE labels (the Analyze page's review tool writes them).",
         "",
+        "### 6a. Labels from stereo topography, eight scenes",
+        "",
+        "`marscrater.topography` reads each candidate's circle in the DTM along 16 radial lines: a"
+        " crater has a rim raised above both its floor and the ground outside on ≥ 75 % of them, or"
+        " (a crater whose rim has diffused away) a closed circular bowl of its size. Tested first on"
+        " synthetic rimmed and diffused craters, slopes, troughs and brain coral relief"
+        " (`tests/test_topography.py`). Chance: the same test at random places with the same sizes."
+        " Scenes: `scripts/fetch_hirise.py` (HiRISE PDS); candidates and labels:"
+        " `scripts/hirise_labels.py candidates`, then `summary`.",
+        "",
+        *dtm_label_section(),
+        "",
+        "The DTM test beats chance by a factor of 5 to 50, but a look at its craters shows that on"
+        " dense brain coral the cells round a candidate make a rim of their own: below 100 m it is"
+        " not a crater test there, and above 100 m it is good on smooth ground and poor on brain"
+        " coral. The densities above are therefore upper limits. Labels by people are the way on:"
+        " the Analyze page's Label HiRISE tab shows 1,140 candidates of these eight scenes ≥ 80 m"
+        " (DTM verdict hidden), and `hirise_labels.py train --labels` retrains on them.",
+        "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",
         *synthetic_depth(),
@@ -362,7 +427,8 @@ def main() -> int:
         " wording of Morgan et al. (2025) but have not been compared with their hand grades (not public).",
         "- No automatic count has been compared with a hand count on HiRISE images of brain coral"
         " terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain."
-        " On HiRISE brain coral neither stage is usable for counts yet (section 6).",
+        " On HiRISE brain coral neither stage is usable for counts yet (section 6); the DTM test"
+        " is not a crater test on brain coral below 100 m (section 6a).",
         "- The completeness correction is measured on CTX at 12.5 m/pixel; the Analyze page applies it"
         " by diameter in pixels to other images, which assumes completeness depends on resolution only.",
         "- CTX tiles have no illumination metadata: each tile's sun azimuth is fitted to the marked"

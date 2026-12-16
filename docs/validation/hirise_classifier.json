@@ -1,0 +1,217 @@
+{
+ "scheme": "leave one scene out",
+ "labels": "DTM test (marscrater.topography)",
+ "inputs": "image features",
+ "scenes": {
+  "ESP_016287_2205": {
+   "candidates": 17084,
+   "labelled": 7062,
+   "craters": 1839,
+   "first_stage_precision": 0.26,
+   "chance_crater_fraction": 0.059,
+   "area_km2": 78.16,
+   "p>=0.3": {
+    "precision": 0.817,
+    "recall": 0.145,
+    "f1": 0.247
+   },
+   "p>=0.5": {
+    "precision": 0.9,
+    "recall": 0.069,
+    "f1": 0.127
+   },
+   "p>=0.7": {
+    "precision": 0.911,
+    "recall": 0.022,
+    "f1": 0.044
+   },
+   "sum_p_over_dtm_count": 0.2
+  },
+  "ESP_033653_2225": {
+   "candidates": 14814,
+   "labelled": 5852,
+   "craters": 735,
+   "first_stage_precision": 0.126,
+   "chance_crater_fraction": 0.023,
+   "area_km2": 70.14,
+   "p>=0.3": {
+    "precision": 0.555,
+    "recall": 0.339,
+    "f1": 0.421
+   },
+   "p>=0.5": {
+    "precision": 0.66,
+    "recall": 0.135,
+    "f1": 0.224
+   },
+   "p>=0.7": {
+    "precision": 0.757,
+    "recall": 0.038,
+    "f1": 0.073
+   },
+   "sum_p_over_dtm_count": 0.759
+  },
+  "ESP_036118_2120": {
+   "candidates": 11482,
+   "labelled": 5986,
+   "craters": 521,
+   "first_stage_precision": 0.087,
+   "chance_crater_fraction": 0.008,
+   "area_km2": 40.12,
+   "p>=0.3": {
+    "precision": 0.48,
+    "recall": 0.43,
+    "f1": 0.453
+   },
+   "p>=0.5": {
+    "precision": 0.608,
+    "recall": 0.238,
+    "f1": 0.342
+   },
+   "p>=0.7": {
+    "precision": 0.688,
+    "recall": 0.102,
+    "f1": 0.177
+   },
+   "sum_p_over_dtm_count": 0.912
+  },
+  "ESP_042725_2210": {
+   "candidates": 23577,
+   "labelled": 10473,
+   "craters": 1509,
+   "first_stage_precision": 0.144,
+   "chance_crater_fraction": 0.024,
+   "area_km2": 96.44,
+   "p>=0.3": {
+    "precision": 0.378,
+    "recall": 0.854,
+    "f1": 0.524
+   },
+   "p>=0.5": {
+    "precision": 0.536,
+    "recall": 0.694,
+    "f1": 0.605
+   },
+   "p>=0.7": {
+    "precision": 0.765,
+    "recall": 0.368,
+    "f1": 0.497
+   },
+   "sum_p_over_dtm_count": 1.645
+  },
+  "ESP_062519_2210": {
+   "candidates": 10031,
+   "labelled": 4508,
+   "craters": 975,
+   "first_stage_precision": 0.216,
+   "chance_crater_fraction": 0.039,
+   "area_km2": 44.9,
+   "p>=0.3": {
+    "precision": 0.79,
+    "recall": 0.293,
+    "f1": 0.428
+   },
+   "p>=0.5": {
+    "precision": 0.903,
+    "recall": 0.134,
+    "f1": 0.234
+   },
+   "p>=0.7": {
+    "precision": 0.976,
+    "recall": 0.042,
+    "f1": 0.081
+   },
+   "sum_p_over_dtm_count": 0.395
+  },
+  "ESP_079099_2240": {
+   "candidates": 10281,
+   "labelled": 5408,
+   "craters": 509,
+   "first_stage_precision": 0.094,
+   "chance_crater_fraction": 0.013,
+   "area_km2": 40.77,
+   "p>=0.3": {
+    "precision": 0.484,
+    "recall": 0.723,
+    "f1": 0.58
+   },
+   "p>=0.5": {
+    "precision": 0.646,
+    "recall": 0.491,
+    "f1": 0.558
+   },
+   "p>=0.7": {
+    "precision": 0.775,
+    "recall": 0.257,
+    "f1": 0.386
+   },
+   "sum_p_over_dtm_count": 1.33
+  },
+  "PSP_001410_2210": {
+   "candidates": 10304,
+   "labelled": 5780,
+   "craters": 562,
+   "first_stage_precision": 0.097,
+   "chance_crater_fraction": 0.016,
+   "area_km2": 60.12,
+   "p>=0.3": {
+    "precision": 0.629,
+    "recall": 0.308,
+    "f1": 0.413
+   },
+   "p>=0.5": {
+    "precision": 0.796,
+    "recall": 0.16,
+    "f1": 0.267
+   },
+   "p>=0.7": {
+    "precision": 0.879,
+    "recall": 0.052,
+    "f1": 0.097
+   },
+   "sum_p_over_dtm_count": 0.668
+  },
+  "PSP_007795_2175": {
+   "candidates": 29557,
+   "labelled": 16723,
+   "craters": 728,
+   "first_stage_precision": 0.044,
+   "chance_crater_fraction": 0.014,
+   "area_km2": 142.65,
+   "p>=0.3": {
+    "precision": 0.176,
+    "recall": 0.768,
+    "f1": 0.286
+   },
+   "p>=0.5": {
+    "precision": 0.263,
+    "recall": 0.613,
+    "f1": 0.368
+   },
+   "p>=0.7": {
+    "precision": 0.389,
+    "recall": 0.389,
+    "f1": 0.389
+   },
+   "sum_p_over_dtm_count": 3.592
+  }
+ },
+ "pooled": {
+  "p>=0.3": {
+   "precision": 0.37,
+   "recall": 0.463,
+   "f1": 0.411
+  },
+  "p>=0.5": {
+   "precision": 0.483,
+   "recall": 0.313,
+   "f1": 0.38
+  },
+  "p>=0.7": {
+   "precision": 0.625,
+   "recall": 0.157,
+   "f1": 0.252
+  },
+  "sum_p_over_dtm_count": 1.076
+ }
+}

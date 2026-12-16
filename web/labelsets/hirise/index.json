@@ -8,11 +8,59 @@
   "n": 141
  },
  {
+  "scene": "ESP_033653_2225",
+  "terrain": "Ice-rich lobate debris apron",
+  "lat_deg": 42.09,
+  "lon_deg": 18.51,
+  "dtm": "DTEEC_033653_2225_033363_2225_A01",
+  "n": 144
+ },
+ {
+  "scene": "ESP_036118_2120",
+  "terrain": "Concentric crater fill, NE Arabia Terra",
+  "lat_deg": 31.77,
+  "lon_deg": 45.77,
+  "dtm": "DTEEC_036118_2120_036751_2120_A01",
+  "n": 140
+ },
+ {
+  "scene": "ESP_042725_2210",
+  "terrain": "Lineated valley floor north of Arabia",
+  "lat_deg": 40.96,
+  "lon_deg": 34.62,
+  "dtm": "DTEED_042725_2210_042435_2210_A01",
+  "n": 145
+ },
+ {
+  "scene": "ESP_062519_2210",
+  "terrain": "Lineated valley floor north of Arabia",
+  "lat_deg": 40.42,
+  "lon_deg": 15.47,
+  "dtm": "DTEEC_062519_2210_062730_2210_A01",
+  "n": 140
+ },
+ {
+  "scene": "ESP_079099_2240",
+  "terrain": "Concentric crater fill",
+  "lat_deg": 43.69,
+  "lon_deg": 309.32,
+  "dtm": "DTEEC_079099_2240_078954_2240_A01",
+  "n": 144
+ },
+ {
   "scene": "PSP_001410_2210",
   "terrain": "Layered deposits in a crater, Utopia Planitia",
   "lat_deg": 40.8,
   "lon_deg": 99.5,
   "dtm": "DTEEC_002175_2210_001410_2210_A01",
   "n": 142
+ },
+ {
+  "scene": "PSP_007795_2175",
+  "terrain": "Lineated valley fill, Deuteronilus Mensae",
+  "lat_deg": 37.35,
+  "lon_deg": 24.64,
+  "dtm": "DTEEC_007795_2175_009588_2175_U01",
+  "n": 144
  }
 ]

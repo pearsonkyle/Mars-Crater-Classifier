@@ -446,6 +446,64 @@ def cmd_chips(args: argparse.Namespace) -> None:
     print(f"{args.folder.name}: {len(items)} chips")
 
 
+def cmd_summary(args: argparse.Namespace) -> None:
+    """Per scene: DTM labels against chance; the eye check of data/reference/visual_check.csv."""
+    import csv
+
+    scenes = load_scenes()
+    out: dict = {"scenes": {}, "eye_check": {}}
+    for name, s in scenes.items():
+        d, lab, ch = s["diameter_m"], s["label"], s["chance"]
+        row = {
+            "terrain": SCENES.get(name, ("", ""))[1],
+            "area_km2": round(float(s["area_km2"]), 1),
+            "candidates": int(len(d)),
+            "by_diameter": {},
+        }
+        for lo, hi in ((40, 100), (100, 200), (200, 1000)):
+            k = (d >= lo) & (d < hi) & (lab >= 0)
+            kc = (ch[:, 0] >= lo) & (ch[:, 0] < hi) if len(ch) else np.zeros(0, bool)
+            yes = np.flatnonzero((d >= lo) & (d < hi) & (lab == 1))
+            n = (
+                len(dedupe(s["row"][yes], s["col"][yes], d[yes], s["score"][yes]))
+                if yes.size
+                else 0
+            )
+            row["by_diameter"][f"{lo}-{hi} m"] = {
+                "dtm_crater_fraction": round(float(np.mean(lab[k] == 1)), 3) if k.any() else None,
+                "chance_crater_fraction": (
+                    round(float(np.mean(ch[kc, 1] == 1)), 3) if kc.any() else None
+                ),
+                "dtm_craters_per_km2": round(n / float(s["area_km2"]), 3),
+            }
+        out["scenes"][name] = row
+    ref = Path("data/reference/visual_check.csv")
+    if ref.exists():
+        with ref.open(newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        for name in sorted({r["scene"] for r in rows}):
+            for lo, hi in ((40, 100), (100, 1000)):
+                sel = [
+                    r
+                    for r in rows
+                    if r["scene"] == name
+                    and r["dtm_label"] == "1"
+                    and lo <= float(r["diameter_m"]) < hi
+                ]
+                if not sel:
+                    continue
+                eye = [float(r["eye_label"]) for r in sel]
+                out["eye_check"][f"{name} {lo}-{hi} m"] = {
+                    "dtm_craters_checked": len(sel),
+                    "craters_by_eye": sum(e == 1 for e in eye),
+                    "cannot_tell": sum(e == 0.5 for e in eye),
+                    "not_craters_by_eye": sum(e == 0 for e in eye),
+                }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -471,6 +529,9 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--labels", type=int, nargs="+", default=[1, 0, -1], choices=[1, 0, -1])
     m.add_argument("--cols", type=int, default=8, help="candidates per row")
     m.set_defaults(func=cmd_mosaic)
+    su = sub.add_parser("summary")
+    su.add_argument("--out", type=Path, default=Path("docs/validation/hirise_dtm_labels.json"))
+    su.set_defaults(func=cmd_summary)
     ch = sub.add_parser("chips")
     ch.add_argument("folder", type=Path)
     ch.add_argument("--out", type=Path, default=Path("web/labelsets/hirise"))

@@ -8,7 +8,8 @@ Scripts in `scripts/` run the benchmarks and write everything in `docs/validatio
 - `pip install -e ".[dev]"` · `pytest tests/ -v` · `ruff check .` · `ruff format .`
 - Benchmarks (data sources and run times in `docs/VALIDATION.md`):
   `python scripts/ctx_benchmark.py candidates data/cache/mcc --workers 4` then `... train data/cache/mcc`;
-  `python scripts/hirise_dtm_check.py data/hirise/<obs>`; `python scripts/make_validation.py` writes `docs/VALIDATION.md`.
+  `python scripts/hirise_dtm_check.py data/hirise/<obs>`; HiRISE scenes `python scripts/fetch_hirise.py <DTM id>`,
+  labels `python scripts/hirise_labels.py candidates|summary|chips|train` (labels from people: `train --labels`); `python scripts/make_validation.py` writes `docs/VALIDATION.md`.
 
 - Web site (`web/`, plain ES modules, no build step): `node --test web/test/*.test.mjs`;
   `python scripts/build_site.py && python -m http.server -d _site 8000`. `web/js/core/` is the port of

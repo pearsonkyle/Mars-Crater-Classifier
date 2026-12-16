@@ -123,6 +123,33 @@ Each detection on the orthoimage is measured in the stereo DTM of the same scene
 
 The bowl test is a weak test of precision on brain coral terrain: its cells are closed depressions of crater size, and the detector's circles sit on them rather than at random. A direct look disagrees with it: on a 2 × 2 km crop of ESP_016287_2205 the template stage gives 204 circles of score ≥ 0.5 (17 of them ≥ 100 m), where the crater densities of Morgan et al. (2025) Table 1 predict 0 to 2 craters ≥ 100 m; most circles are cells and mounds. The CTX-trained classifier keeps 5 of 622 candidates there: it does not carry over from 12.5 m/pixel CTX to 2 m/pixel HiRISE. Figure: `docs/figures/hirise_example.png`. Counting on HiRISE needs HiRISE labels (the Analyze page's review tool writes them).
 
+### 6a. Labels from stereo topography, eight scenes
+
+`marscrater.topography` reads each candidate's circle in the DTM along 16 radial lines: a crater has a rim raised above both its floor and the ground outside on ≥ 75 % of them, or (a crater whose rim has diffused away) a closed circular bowl of its size. Tested first on synthetic rimmed and diffused craters, slopes, troughs and brain coral relief (`tests/test_topography.py`). Chance: the same test at random places with the same sizes. Scenes: `scripts/fetch_hirise.py` (HiRISE PDS); candidates and labels: `scripts/hirise_labels.py candidates`, then `summary`.
+
+| Scene | Terrain | Area (km²) | 40–100 m: crater by DTM (chance) | 100–200 m: crater by DTM (chance) | DTM craters ≥ 100 m per km² |
+|---|---|---|---|---|---|
+| ESP_016287_2205 | Lineated valley floor north of Arabia | 78.2 | 0.291 (0.067) | 0.091 (0.003) | 0.69 |
+| ESP_033653_2225 | Ice-rich lobate debris apron | 70.1 | 0.14 (0.026) | 0.041 (0.001) | 0.40 |
+| ESP_036118_2120 | Concentric crater fill, NE Arabia Terra | 40.1 | 0.09 (0.009) | 0.058 (0.004) | 1.10 |
+| ESP_042725_2210 | Lineated valley floor north of Arabia | 96.4 | 0.145 (0.027) | 0.175 (0.008) | 1.18 |
+| ESP_062519_2210 | Lineated valley floor north of Arabia | 44.9 | 0.234 (0.043) | 0.08 (0.004) | 0.78 |
+| ESP_079099_2240 | Concentric crater fill | 40.8 | 0.104 (0.015) | 0.027 (0.0) | 0.37 |
+| PSP_001410_2210 | Layered deposits in a crater, Utopia Planitia | 60.1 | 0.111 (0.019) | 0.026 (0.001) | 0.43 |
+| PSP_007795_2175 | Lineated valley fill, Deuteronilus Mensae | 142.6 | 0.048 (0.016) | 0.014 (0.001) | 0.21 |
+
+Check by eye of DTM-labelled craters (`data/reference/visual_check.csv`; Claude, looking at the image and the DTM shading side by side; a second look by a geologist is pending):
+
+| Sample | DTM craters checked | Craters by eye | Cannot tell | Not craters |
+|---|---|---|---|---|
+| ESP_016287_2205 100-1000 m | 16 | 2 | 4 | 10 |
+| PSP_001410_2210 40-100 m | 9 | 1 | 0 | 8 |
+| PSP_001410_2210 100-1000 m | 19 | 13 | 4 | 2 |
+
+Image classifier trained on the DTM labels (image features), leave one scene out: pooled precision 0.483, recall 0.313 at p ≥ 0.5 against the held-out scene's DTM labels. Since those labels are themselves wrong on brain coral, this measures how well the image recovers the DTM test, not crater precision.
+
+The DTM test beats chance by a factor of 5 to 50, but a look at its craters shows that on dense brain coral the cells round a candidate make a rim of their own: below 100 m it is not a crater test there, and above 100 m it is good on smooth ground and poor on brain coral. The densities above are therefore upper limits. Labels by people are the way on: the Analyze page's Label HiRISE tab shows 1,140 candidates of these eight scenes ≥ 80 m (DTM verdict hidden), and `hirise_labels.py train --labels` retrains on them.
+
 ## 7. Degradation (image-based d/D) on synthetic craters
 
 | Case | n | Median |image d/D ÷ true − 1| | Pearson r |
@@ -137,7 +164,7 @@ The Analyze page runs a JavaScript port of the detector, the candidate features 
 ## Not validated
 
 - The grade boundaries (fresh ≥ 75 % and heavy < 50 % of the fresh 1:5 depth) follow the wording of Morgan et al. (2025) but have not been compared with their hand grades (not public).
-- No automatic count has been compared with a hand count on HiRISE images of brain coral terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain. On HiRISE brain coral neither stage is usable for counts yet (section 6).
+- No automatic count has been compared with a hand count on HiRISE images of brain coral terrain: the CTX catalogue covers 50 m to km craters at 12.5 m/pixel on other terrain. On HiRISE brain coral neither stage is usable for counts yet (section 6); the DTM test is not a crater test on brain coral below 100 m (section 6a).
 - The completeness correction is measured on CTX at 12.5 m/pixel; the Analyze page applies it by diameter in pixels to other images, which assumes completeness depends on resolution only.
 - CTX tiles have no illumination metadata: each tile's sun azimuth is fitted to the marked craters and the incidence assumed to be 55°.
 - DTM d/D below about 30 m rests on few DTM posts (1–2 m spacing) and is biased shallow.
