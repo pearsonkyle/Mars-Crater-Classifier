@@ -12,8 +12,8 @@ license = { text = "MIT" }
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
-scripts = ["matplotlib", "glymur", "pillow", "tifffile"]
-dev = ["pytest", "ruff", "craterstats", "matplotlib", "glymur", "pillow", "tifffile"]
+scripts = ["matplotlib", "glymur", "pillow", "tifffile", "imagecodecs"]
+dev = ["pytest", "ruff", "craterstats", "matplotlib", "glymur", "pillow", "tifffile", "imagecodecs"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
