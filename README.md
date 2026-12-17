@@ -36,7 +36,10 @@ The browser runs a port of this package, tested against it to 1e-6. Locally:
 2. **Classification** (`marscrater.features` + `scripts/ctx_benchmark.py`). The second stage
    describes each candidate by its template correlations and a sun-aligned brightness pattern.
    A gradient-boosted classifier, trained on public hand counts, turns that description into a
-   crater probability. The sum of the probabilities is the expected number of craters.
+   crater probability. The sum of the probabilities is the expected number of craters. There is
+   one model per resolution (CTX, HiRISE) and, for HiRISE, one that also reads a stereo DTM;
+   the browser picks it from the pixel scale and whether a DEM was given
+   (`scripts/export_models.py`).
 3. **Degradation** (`marscrater.degradation`). Depth-to-diameter comes from 1-D
    photoclinometry along the sun line, using I/F, a sky-light fraction and a Lambertian law.
    The integrated relief is fitted with diffused crater profiles. Grades follow Morgan et al.
@@ -53,7 +56,8 @@ node --test web/test/*.test.mjs
 
 Figures and tables: `scripts/ctx_benchmark.py` (candidates, train, humans, export),
 `scripts/hirise_dtm_check.py`, `scripts/fetch_hirise.py` and `scripts/hirise_labels.py`
-(candidates, summary, chips, train), then `scripts/make_figures.py` and `scripts/make_validation.py`.
+(candidates, summary, chips, train), `scripts/ctx_coral.py rank` and `scripts/export_models.py`,
+then `scripts/make_figures.py` and `scripts/make_validation.py`.
 
 ```python
 from marscrater.detect import detect_craters

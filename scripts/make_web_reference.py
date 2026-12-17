@@ -179,10 +179,60 @@ def tiff_fixtures() -> None:
     (fx / "tiff_reference.json").write_text(json.dumps(ref))
 
 
+def topography_reference() -> dict:
+    """A synthetic DEM (the scene generator's, with a tilt) and candidates on and off its
+    craters: morphometry, profile features and the measured crater (marscrater.topography)."""
+    from marscrater.topography import measure_crater, morphometry, profile_features
+
+    sc = make_scene((200, 220), 1.5, Sun(50.0, 250.0), diameters_m=np.array([60.0, 90, 45]), seed=5)
+    yy, xx = np.mgrid[: sc.dem.shape[0], : sc.dem.shape[1]]
+    dem = sc.dem + 0.01 * yy - 0.004 * xx
+    cases = [(c.row + 1.3, c.col - 0.7, c.diameter_m * 1.1) for c in sc.craters]
+    cases += [(100.0, 30.0, 40.0), (5.0, 5.0, 60.0)]  # flat ground; off the grid
+    out = []
+    for r, c, d in cases:
+        m = morphometry(dem, 1.5, r, c, d)
+        mc = measure_crater(dem, 1.5, r, c, d)
+        out.append(
+            {
+                "row": r,
+                "col": c,
+                "diameter_m": d,
+                "morph": [
+                    None if not math.isfinite(v) else float(v)
+                    for v in (
+                        m.depth_ratio,
+                        m.rim_height,
+                        m.rim_fraction,
+                        m.rim_radius_scatter,
+                        m.bowl_fraction,
+                        m.wall_radius,
+                        m.wall_scatter,
+                    )
+                ],
+                "morph_inf": [math.isinf(v) for v in (m.wall_scatter,)],
+                "profile": [
+                    None if math.isnan(v) else float(v) for v in profile_features(dem, 1.5, r, c, d)
+                ],
+                "measure": None
+                if not mc.valid
+                else [mc.row, mc.col, mc.diameter_m, mc.depth_m, mc.rim_height_m],
+            }
+        )
+    return {
+        "ny": dem.shape[0],
+        "nx": dem.shape[1],
+        "pixel_m": 1.5,
+        "dem_b64": b64(dem),
+        "cases": out,
+    }
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "python_reference.json").write_text(json.dumps(chronology_reference(), indent=1))
     (OUT / "detect_reference.json").write_text(json.dumps(detect_reference()))
+    (OUT / "topography_reference.json").write_text(json.dumps(topography_reference()))
     tiff_fixtures()
     print(f"wrote {OUT}/python_reference.json and detect_reference.json")
     return 0

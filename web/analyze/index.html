@@ -23,6 +23,10 @@
       <p class="hint">A CTX or HiRISE image, map-projected, north up: PNG, JPEG, TIFF (uncompressed) or JPEG 2000 (.JP2). Add its PDS labels (.LBL) to fill the scale and the sun. Files stay in your browser.</p>
       <label>Image <input id="file-image" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.tif,.tiff,.jp2,.j2k"></label>
       <label>Labels, optional <input id="file-labels" type="file" accept=".lbl,.LBL,.txt" multiple></label>
+      <label>DEM, optional <input id="file-dem" type="file" accept=".tif,.tiff"></label>
+      <p class="hint">Heights in metres as an uncompressed float GeoTIFF covering the same ground as the image (a HiRISE stereo DTM cut to the image's extent). With one, a HiRISE image is scored by the model that also reads the topography.</p>
+      <div class="row"><button class="secondary" id="load-example-dem" type="button">Add the example's stereo DTM</button></div>
+      <p id="dem-out" class="small" aria-live="polite"></p>
       <div class="row"><button class="secondary" id="load-example" type="button">Load the example (HiRISE, 40°N 15.5°E)</button></div>
       <p id="image-out" class="small" aria-live="polite"></p>
     </details>
@@ -47,6 +51,7 @@
         <label class="inline"><input type="radio" name="where" value="area"> In the count area</label>
         <label class="inline"><input type="radio" name="where" value="all"> Whole image</label>
       </div>
+      <p id="model-out" class="small" aria-live="polite"></p>
       <div class="row"><button class="primary" id="run" type="button" disabled>Detect craters</button></div>
       <progress id="progress" value="0" max="1" hidden></progress>
       <p id="detect-out" class="small" aria-live="polite"></p>

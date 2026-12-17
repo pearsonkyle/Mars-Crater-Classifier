@@ -1,0 +1,65 @@
+{
+ "rule": "pixel scale picks CTX (>= 3 m) or HiRISE (< 3 m); a DEM picks the model with topography where there is one",
+ "models": [
+  {
+   "id": "ctx_image",
+   "file": "ctx_image.json",
+   "title": "CTX image",
+   "pixel_m": [
+    3.0,
+    30.0
+   ],
+   "dem": false,
+   "held_out": {
+    "labelled": 1315,
+    "craters": 107,
+    "auc": 0.928,
+    "craters_in_top_50": 0.84,
+    "craters_in_top_100": 0.63,
+    "precision_at_recall_0.5": 0.743,
+    "precision_at_recall_0.8": 0.367,
+    "precision_at_recall_0.9": 0.274
+   }
+  },
+  {
+   "id": "hirise_image",
+   "file": "hirise_image.json",
+   "title": "HiRISE image",
+   "pixel_m": [
+    0.2,
+    3.0
+   ],
+   "dem": false,
+   "held_out": {
+    "labelled": 681,
+    "craters": 43,
+    "auc": 0.779,
+    "craters_in_top_50": 0.26,
+    "craters_in_top_100": 0.19,
+    "precision_at_recall_0.5": 0.184,
+    "precision_at_recall_0.8": 0.126,
+    "precision_at_recall_0.9": 0.113
+   }
+  },
+  {
+   "id": "hirise_image_dtm",
+   "file": "hirise_image_dtm.json",
+   "title": "HiRISE image + stereo DTM",
+   "pixel_m": [
+    0.2,
+    3.0
+   ],
+   "dem": true,
+   "held_out": {
+    "labelled": 681,
+    "craters": 43,
+    "auc": 0.824,
+    "craters_in_top_50": 0.44,
+    "craters_in_top_100": 0.28,
+    "precision_at_recall_0.5": 0.43,
+    "precision_at_recall_0.8": 0.122,
+    "precision_at_recall_0.9": 0.097
+   }
+  }
+ ]
+}

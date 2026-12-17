@@ -4,7 +4,10 @@
 import { mountNav, mountTabs } from "../site/nav.js";
 import { cumulativeBinned, poissonAge } from "../core/chronology.js";
 import { makeSun } from "../core/crater.js";
+import { chooseModel } from "../core/models.js";
 import { readLabels } from "../core/pdslabel.js";
+import { readTiff } from "../core/tiff.js";
+import { resampleToGrid } from "../core/topography.js";
 import { download, downloadCanvas, drawAgePdf, drawCsfd, formatAge } from "../site/plots.js";
 import { cropImage, displayRgba, noDataMask, readImage } from "./image.js";
 import { DetectorPool } from "./pool.js";
@@ -13,13 +16,14 @@ import { Viewer } from "./viewer.js";
 mountNav();
 const $ = (id) => document.getElementById(id);
 const say = (el, text, error = false) => { el.textContent = text; el.classList.toggle("error", error); };
-const MODEL_URL = new URL("../../models/ctx_stage2.json", import.meta.url);
+const MODELS = new URL("../../models/", import.meta.url);
 const EXAMPLE = new URL("../../examples/ESP_016287_2205_crop.png", import.meta.url);
+const EXAMPLE_DEM = new URL("../../examples/ESP_016287_2205_crop_dtm.tif", import.meta.url);
 const EXAMPLE_LABELS = [new URL("../../examples/ESP_016287_2205_crop.lbl", import.meta.url)];
 
 const S = {
   name: "", image: null, valid: null, labels: {}, cands: [], area: null, current: -1, queue: [],
-  model: null, pool: null, diamFile: null,
+  manifest: null, models: {}, scored: null, pool: null, diamFile: null, dem: null,
 };
 
 // ---- input checks -----------------------------------------------------------------------------
@@ -48,7 +52,8 @@ async function openImage(file, labelTexts) {
   try {
     const im = await readImage(file);
     const lab = readLabels(labelTexts);
-    S.name = file.name; S.image = im; S.valid = noDataMask(im.data);
+    S.name = file.name; S.image = im; S.valid = noDataMask(im.data); S.dem = null;
+    $("file-dem").value = ""; say($("dem-out"), "");
     let pixel = lab.pixel_m ?? im.pixel_m;
     if (pixel && im.reduce) pixel *= 2 ** im.reduce;
     if (lab.scaling !== null) for (let i = 0; i < im.data.length; i++) im.data[i] = im.data[i] * lab.scaling + lab.offset;
@@ -64,6 +69,7 @@ async function openImage(file, labelTexts) {
     if (lab.azimuth === null) parts.push("check the sun azimuth");
     say($("image-out"), parts.join(" · ") + (im.note ? `. ${im.note}` : ""));
     loadLabels();
+    showModel();
     $("run").disabled = false;
   } catch (e) {
     say($("image-out"), e.message, true);
@@ -93,12 +99,72 @@ $("load-example").addEventListener("click", async () => {
   const texts = await Promise.all(EXAMPLE_LABELS.map((u) => fetch(u).then((x) => (x.ok ? x.text() : ""))));
   openImage(new File([await r.blob()], "ESP_016287_2205_crop.png", { type: "image/png" }), texts);
 });
-$("pixel").addEventListener("change", () => S.image && defaultSizes());
+$("pixel").addEventListener("change", () => { if (S.image) defaultSizes(); showModel(); });
+
+// ---- DEM (optional) ---------------------------------------------------------------------------
+async function openDem(file) {
+  if (!S.image) return say($("dem-out"), "Open the image first: the DEM is placed on its grid.", true);
+  say($("dem-out"), `Reading ${file.name}…`);
+  try {
+    const t = readTiff(await file.arrayBuffer());
+    if (t.width * t.height > 64e6) throw new RangeError("DEM larger than 64 Mpixel: crop it first");
+    const ratio = (t.width / t.height) / (S.image.width / S.image.height);
+    if (Math.abs(Math.log(ratio)) > 0.02) throw new RangeError(`the DEM's shape (${t.width} × ${t.height}) differs from the image's (${S.image.width} × ${S.image.height}): cut both to the same ground`);
+    const z = resampleToGrid(t.data, t.height, t.width, S.image.height, S.image.width);
+    let n = 0, lo = Infinity, hi = -Infinity;
+    for (const v of z) if (Number.isFinite(v)) { n++; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (n < 0.1 * z.length) throw new RangeError("the DEM has heights for under a tenth of the image");
+    if (hi - lo > 3e4) throw new RangeError("heights span more than 30 km: is this a DEM in metres?");
+    S.dem = z;
+    const post = Number($("pixel").value) * S.image.width / t.width;
+    say($("dem-out"), `${t.width} × ${t.height} posts (${Number.isFinite(post) ? post.toPrecision(2) + " m" : "spacing from the image"}), heights ${lo.toFixed(0)} to ${hi.toFixed(0)} m, placed on the image grid.`);
+  } catch (e) {
+    S.dem = null;
+    say($("dem-out"), e.message, true);
+  }
+  showModel();
+}
+$("file-dem").addEventListener("change", () => { const f = $("file-dem").files[0]; if (f) openDem(f); });
+$("load-example-dem").addEventListener("click", async () => {
+  if (!S.image) return say($("dem-out"), "Load the example image first.", true);
+  const r = await fetch(EXAMPLE_DEM);
+  if (!r.ok) return say($("dem-out"), "Example DTM not found", true);
+  openDem(new File([await r.blob()], "ESP_016287_2205_crop_dtm.tif", { type: "image/tiff" }));
+});
 
 // ---- detection --------------------------------------------------------------------------------
-async function model() {
-  if (!S.model) S.model = await fetch(MODEL_URL).then((r) => r.json());
-  return S.model;
+// The classifier follows the data: the pixel scale picks the CTX or the HiRISE model, a DEM the
+// model that also reads the topography (web/models/index.json, written by scripts/export_models.py).
+async function manifest() {
+  if (!S.manifest) {
+    const r = await fetch(new URL("index.json", MODELS));
+    if (!r.ok) throw new Error("model list not found");
+    S.manifest = await r.json();
+  }
+  return S.manifest;
+}
+
+async function pickModel(pixel) {
+  const { model: m, note } = chooseModel(await manifest(), pixel, !!S.dem);
+  if (!S.models[m.id]) {
+    const r = await fetch(new URL(m.file, MODELS));
+    if (!r.ok) throw new Error(`model ${m.title} not found`);
+    S.models[m.id] = await r.json();
+  }
+  return { entry: m, model: S.models[m.id], note };
+}
+
+async function showModel() {
+  const px = Number($("pixel").value);
+  if (!(px > 0)) return say($("model-out"), "Enter the pixel scale to choose a model.");
+  try {
+    const { model: m, note } = chooseModel(await manifest(), px, !!S.dem);
+    const h = m.held_out;
+    say($("model-out"), `Model: ${m.title}. On images it never saw: ROC area ${h.auc}, craters in the top 50 ${Math.round(100 * h.craters_in_top_50)}%, `
+      + `precision ${h["precision_at_recall_0.5"]} at half the craters found (${h.craters} craters among ${h.labelled} labelled candidates).${note ? " " + note : ""}`);
+  } catch (e) {
+    say($("model-out"), e.message, true);
+  }
 }
 
 function region() {
@@ -131,11 +197,14 @@ $("run").addEventListener("click", async () => {
     $("run").disabled = true; $("progress").hidden = false;
     S.pool ??= new DetectorPool();
     const t0 = performance.now();
+    const chosen = await pickModel(g.pixel);
+    const dem = chosen.entry.dem ? cropImage({ ...S.image, data: S.dem }, r0, c0, h, w).data : null;
+    S.scored = chosen.model;
     const dets = await S.pool.detect(crop.data, h, w, g.pixel, makeSun(g.incidence, g.azimuth),
-      { dMin, dMax, threshold, snrMin: 3, nmsRatio: 2, valid }, await model(),
-      (f, stage) => { $("progress").value = f; say(out, `${stage}…`); });
+      { dMin, dMax, threshold, snrMin: 3, nmsRatio: 2, valid }, chosen.model,
+      (f, stage) => { $("progress").value = f; say(out, `${stage}…`); }, dem);
     mergeDetections(dets.map((d) => ({ ...d, row: d.row + r0, col: d.col + c0 })), [r0, c0, r1, c1]);
-    say(out, `${dets.length} candidates in ${((performance.now() - t0) / 1000).toFixed(0)} s (${w} × ${h} pixels).`);
+    say(out, `${dets.length} candidates in ${((performance.now() - t0) / 1000).toFixed(0)} s (${w} × ${h} pixels), scored by the ${chosen.entry.title} model.`);
   } catch (e) {
     say(out, e.message, true);
   } finally {
@@ -389,8 +458,10 @@ $("import-labels").addEventListener("change", async () => {
 const tabs = mountTabs(document.querySelector(".page-tabs"), (name) => { if (name === "label") import("./labelset.js").then((m) => m.mountLabelSet()); if (name === "age") updateAge(); if (name === "image") viewer.resize(); });
 $("to-age").addEventListener("click", () => { history.replaceState(null, "", "#age"); tabs("age"); });
 
+// The detected-to-true ratio per size, where the model in use carries one (measured against a
+// catalogue); the models trained on people's labels carry none, so their sums are not scaled.
 function completenessFactor(dM, px) {
-  const c = S.model?.completeness;
+  const c = S.scored?.completeness;
   if (!c) return 1;
   const dPx = dM / px;
   for (let i = 0; i < c.edges_px.length - 1; i++) if (dPx >= c.edges_px[i] && dPx < c.edges_px[i + 1]) return Number.isFinite(c.ratio[i]) ? c.ratio[i] : 1;
@@ -509,4 +580,4 @@ fetch(new URL("../../data/morgan2025_table1.csv", import.meta.url)).then((r) => 
   });
 });
 countAge();
-model().catch(() => {});
+showModel();

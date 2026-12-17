@@ -1,6 +1,7 @@
 """Write the Analyze page's example: a 1024 x 1024 crop of the HiRISE ortho ESP_016287_2205
-(2 m/pixel)
-and a short PDS-style label with its scale, sun and DN scaling, copied from the product's labels.
+(2 m/pixel), a short PDS-style label with its scale, sun and DN scaling, copied from the
+product's labels, and the same crop of the stereo DTM (same grid as the 2 m ortho) as an
+uncompressed float32 TIFF, so the page's model with topography can be tried.
 
     python scripts/make_example.py data/hirise/ESP_016287_2205
 
@@ -36,6 +37,25 @@ def value(text: str, key: str) -> str:
     return m.group(1)
 
 
+def write_dtm_crop(folder: Path, ortho: Path, out: Path) -> None:
+    """The DTM rows and columns under the image crop; refuses a DTM on another grid."""
+    import tifffile
+    from hirise_dtm_check import read_dtm
+
+    dtm_path = next(folder.glob("DTE*_*.IMG"), None)
+    if dtm_path is None:
+        sys.exit(f"no DTM (DTE*.IMG) in {folder}")
+    head = dtm_path.open("rb").read(65536).decode("latin-1")
+    ortho_label = ortho.with_suffix(".LBL").read_text(errors="replace")
+    for key in ("MAP_SCALE", "LINE_PROJECTION_OFFSET", "SAMPLE_PROJECTION_OFFSET"):
+        if value(head, key) != value(ortho_label, key):
+            sys.exit(f"{dtm_path.name} and {ortho.name} differ in {key}: not the same grid")
+    z, _ = read_dtm(dtm_path)
+    crop = z[ROW0 : ROW0 + SIZE, COL0 : COL0 + SIZE].astype(np.float32)
+    crop[~np.isfinite(crop)] = np.float32(-3.4028227e38)
+    tifffile.imwrite(out, crop, compression=None)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -67,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
             except KeyError:
                 continue
     (OUT / f"{obs}_crop.lbl").write_text("\n".join(lines) + "\nEND\n")
-    print(f"wrote {OUT}/{obs}_crop.png and .lbl")
+    write_dtm_crop(args.folder, ortho, OUT / f"{obs}_crop_dtm.tif")
+    print(f"wrote {OUT}/{obs}_crop.png, .lbl and _dtm.tif")
     return 0
 
 

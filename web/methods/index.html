@@ -89,6 +89,15 @@
       <figcaption>Not yet usable for counts on HiRISE: the template stage alone (left) marks brain coral cells and mounds as
         craters, and the CTX-trained classifier (right) rejects nearly everything, real craters included. Labels of HiRISE
         craters, made with the Analyze page, are the next step.</figcaption></figure>
+    <h2>Which model the Analyze page uses</h2>
+    <p>Three classifiers trained on people's labels are exported (<code>scripts/export_models.py</code>,
+      <code>web/models/index.json</code>), and the page picks one from what you bring: an image at 3 m per pixel or coarser
+      gets the CTX model; a finer one the HiRISE model; a HiRISE image with a DEM of the same ground the model that also reads
+      the topography (a DEM's inputs are ratios to the crater's diameter: depth / D, rim height, the scale-free profile). Held
+      out by image, the DTM lifts the HiRISE ROC area from 0.78 to 0.82 and the craters among the top 50 from 26% to 44%.
+      There is no CTX model with topography: MESA's 18 m DEM did not help (ROC 0.927 with it, 0.936 without), so a DEM given
+      with a CTX image is not used, and the page says so. The page shows the chosen model and its held-out numbers before
+      each run.</p>
     <h2>Browser port</h2>
     <p>The page's detector, features and classifier equal the Python package's on two synthetic scenes: every detection to
       1e-6 in position and size, every probability to 1e-9 (<code>web/test/detect.test.mjs</code>).</p>
@@ -115,6 +124,7 @@ python scripts/ctx_benchmark.py candidates data/cache/mcc --workers 4   # stage 
 python scripts/ctx_benchmark.py train data/cache/mcc                   # leave one tile out, completeness
 python scripts/ctx_benchmark.py humans data/cache/mcc                  # annotators against the expert
 python scripts/ctx_benchmark.py export                                 # web/models/ctx_stage2.json
+python scripts/export_models.py                                       # web/models/{ctx_image,hirise_image,hirise_image_dtm,index}.json
 python scripts/make_figures.py && python scripts/make_validation.py</pre>
     <h2>Adding your labels</h2>
     <p>The Analyze page's review step writes a CSV of your decisions (crater or not, grade, drawn craters) with the image's

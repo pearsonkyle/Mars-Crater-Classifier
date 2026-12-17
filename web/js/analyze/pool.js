@@ -22,12 +22,13 @@ export class DetectorPool {
     });
   }
 
-  /** Detect craters; `progress(fraction, stage)`. Returns detections with `p` when a model is given. */
-  async detect(image, ny, nx, pixel, sun, opts, model, progress = () => {}) {
+  /** Detect craters; `progress(fraction, stage)`. Returns detections with `p` when a model is given;
+   *  `dem` (heights on the same grid as `image`) is needed by a model with topography. */
+  async detect(image, ny, nx, pixel, sun, opts, model, progress = () => {}, dem = null) {
     const img = fillInvalid(image, opts.valid);
     const k = this.workers.length;
     await Promise.all(this.workers.map((w) => this.call(w, {
-      cmd: "image", img: img.slice(), ny, nx, pixel, incidence: sun.incidence, azimuth: sun.azimuth, model,
+      cmd: "image", img: img.slice(), ny, nx, pixel, incidence: sun.incidence, azimuth: sun.azimuth, model, dem,
     })));
     const frac = new Array(k).fill(0);
     const passes = await Promise.all(this.workers.map((w, i) => this.call(w, { cmd: "pass", opts: { ...opts, valid: null }, worker: i, workers: k },
