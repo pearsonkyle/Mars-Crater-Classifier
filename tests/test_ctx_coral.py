@@ -60,3 +60,42 @@ def test_masked_ncc_finds_a_known_shift(dy: int, dx: int) -> None:
     i, j = np.unravel_index(np.argmax(ncc), ncc.shape)
     assert (i - 25, j - 25) == (dy, dx)
     assert ncc.max() == pytest.approx(1.0, abs=1e-6)
+
+
+def test_recentre_finds_a_crater_off_the_guess() -> None:
+    """The browse is registered to CTX to tens of metres: the second look searches near the
+    guess and must land on the crater (synthetic scene, crater position known)."""
+    from marscrater.render import Sun
+    from marscrater.synth import make_scene
+
+    sc = make_scene((400, 400), 4.0, Sun(50.0, 250.0), np.array([80.0]), np.array([0.0]), seed=3)
+    true = sc.craters[0]
+    from marscrater.detect import TEMPLATE_DEGRADATION, Detection
+    from marscrater.features import candidate_features
+
+    n_t = len(TEMPLATE_DEGRADATION)
+    at_truth = candidate_features(sc.image, 4.0, sc.sun, Detection(true.row, true.col, 80.0, 0, 0))
+    for dr, dc in ((4.0, -3.0), (-5.0, 0.0), (0.0, 0.0)):  # pixels (16 to 20 m) off
+        f, r, c = cc.recentre(sc.image, sc.pixel_m, sc.sun, true.row + dr, true.col + dc, 80.0)
+        # The features tolerate a pixel of the detection scale (2 px here), so the search must
+        # end within a fifth of the crater and correlate as well as at the true centre.
+        assert np.hypot(r - true.row, c - true.col) * 4.0 <= 16.0
+        assert np.nanmax(f[:n_t]) >= np.nanmax(at_truth[:n_t]) - 0.02
+    off = candidate_features(
+        sc.image, 4.0, sc.sun, Detection(true.row + 4, true.col - 3, 80.0, 0, 0)
+    )
+    assert np.nanmax(off[:n_t]) < np.nanmax(at_truth[:n_t]) - 0.03  # without the search
+    # Search radius: max(20 m, 0.2 D); nothing is looked for outside it.
+    assert cc.search_radius_m(80.0) == 20.0 and cc.search_radius_m(300.0) == 60.0
+
+
+def test_upper_rate_is_the_clopper_pearson_bound() -> None:
+    """One-sided 95% upper bound on a share from k of n (scipy's beta quantile as reference;
+    k = 0 gives about 3/n, the rule of three)."""
+    from scipy.stats import beta
+
+    for k, n in ((0, 222), (2, 282), (10, 50)):
+        assert cc.upper_rate(k, n) == pytest.approx(beta.ppf(0.95, k + 1, n - k), rel=1e-6)
+    assert cc.upper_rate(0, 300) == pytest.approx(3 / 300, rel=0.01)
+    with pytest.raises(ValueError):
+        cc.upper_rate(3, 2)

@@ -1,51 +1,148 @@
 {
- "scheme": "each labelled image scored by a model without its labels",
+ "scheme": "each labelled image scored by models without its labels",
+ "floor": 0.02,
  "images": {
   "ESP_019359_2200": {
-   "labelled": 48,
-   "craters": 22,
-   "auc": 0.857
+   "labelled": 121,
+   "craters": 31
+  },
+  "ESP_020769_2225": {
+   "labelled": 81,
+   "craters": 2
+  },
+  "ESP_025938_2230": {
+   "labelled": 225,
+   "craters": 28
   },
   "ESP_029328_2200": {
-   "labelled": 54,
-   "craters": 6,
-   "auc": 0.965
+   "labelled": 73,
+   "craters": 6
+  },
+  "ESP_037054_2225": {
+   "labelled": 39,
+   "craters": 4
   },
   "ESP_045508_2190": {
-   "labelled": 55,
-   "craters": 4,
-   "auc": 1.0
+   "labelled": 71,
+   "craters": 6
   },
   "ESP_045640_2210": {
-   "labelled": 59,
-   "craters": 2,
-   "auc": 1.0
+   "labelled": 85,
+   "craters": 2
   },
   "ESP_046497_2195": {
-   "labelled": 54,
-   "craters": 14,
-   "auc": 0.959
+   "labelled": 75,
+   "craters": 17
+  },
+  "ESP_046707_2220": {
+   "labelled": 32,
+   "craters": 1
+  },
+  "ESP_049555_2225": {
+   "labelled": 26,
+   "craters": 2
+  },
+  "ESP_051256_2220": {
+   "labelled": 46,
+   "craters": 0
+  },
+  "ESP_054935_2220": {
+   "labelled": 71,
+   "craters": 5
+  },
+  "ESP_056966_2220": {
+   "labelled": 48,
+   "craters": 2
+  },
+  "ESP_058641_2230": {
+   "labelled": 254,
+   "craters": 1
+  },
+  "ESP_060698_2220": {
+   "labelled": 68,
+   "craters": 0
   }
  },
  "pooled": {
-  "labelled": 270,
-  "craters": 48,
-  "auc_catalogue_only": 0.942,
-  "auc_catalogue_and_people": 0.956,
-  "craters_in_top_50": 0.72,
+  "labelled": 1315,
+  "craters": 107,
+  "catalogue_only": {
+   "auc": 0.859,
+   "craters_in_top_50": 0.66,
+   "craters_in_top_100": 0.48,
+   "precision_at_recall_0.5": 0.391,
+   "precision_at_recall_0.8": 0.199,
+   "precision_at_recall_0.9": 0.145
+  },
+  "first_look_ctx": {
+   "auc": 0.928,
+   "craters_in_top_50": 0.84,
+   "craters_in_top_100": 0.63,
+   "precision_at_recall_0.5": 0.743,
+   "precision_at_recall_0.8": 0.367,
+   "precision_at_recall_0.9": 0.274
+  },
+  "second_look_browse": {
+   "auc": 0.861,
+   "craters_in_top_50": 0.76,
+   "craters_in_top_100": 0.53,
+   "precision_at_recall_0.5": 0.53,
+   "precision_at_recall_0.8": 0.236,
+   "precision_at_recall_0.9": 0.119
+  },
+  "both_looks": {
+   "auc": 0.936,
+   "craters_in_top_50": 0.94,
+   "craters_in_top_100": 0.71,
+   "precision_at_recall_0.5": 0.907,
+   "precision_at_recall_0.8": 0.43,
+   "precision_at_recall_0.9": 0.282
+  },
   "low_probability_tail": {
+   "p<0.02": {
+    "labelled": 1020,
+    "craters": 13
+   },
    "p<0.05": {
-    "labelled": 145,
-    "craters": 0
+    "labelled": 1096,
+    "craters": 19
    },
    "p<0.1": {
-    "labelled": 175,
-    "craters": 1
-   },
-   "p<0.2": {
-    "labelled": 202,
-    "craters": 5
+    "labelled": 1145,
+    "craters": 25
    }
-  }
+  },
+  "calibration": [
+   {
+    "p": "0-0.05",
+    "labelled": 1096,
+    "mean_p": 0.005,
+    "share_craters": 0.017
+   },
+   {
+    "p": "0.05-0.2",
+    "labelled": 81,
+    "mean_p": 0.1,
+    "share_craters": 0.148
+   },
+   {
+    "p": "0.2-0.5",
+    "labelled": 42,
+    "mean_p": 0.332,
+    "share_craters": 0.143
+   },
+   {
+    "p": "0.5-0.8",
+    "labelled": 26,
+    "mean_p": 0.669,
+    "share_craters": 0.385
+   },
+   {
+    "p": "0.8-1",
+    "labelled": 70,
+    "mean_p": 0.955,
+    "share_craters": 0.857
+   }
+  ]
  }
 }

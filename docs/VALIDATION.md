@@ -1,6 +1,6 @@
 # Validation
 
-marscrater 0.3.0, written by `scripts/make_validation.py` on 2026-12-16. Do not edit by hand.
+marscrater 0.4.0, written by `scripts/make_validation.py` on 2026-12-17. Do not edit by hand.
 
 ## 1. Crater retention ages (chronology, production function, Poisson ages)
 
@@ -172,17 +172,41 @@ The DTM test called none of the craters people found "not" (round 2 showed its "
 
 ### 6c. CTX on brain coral: Deuteronilus and Protonilus Mensae
 
-The USGS block-adjusted CTX mosaics of the exploration zones (about 5 m/pixel) read by HTTP range (`scripts/ctx_mosaic.py`). Brain coral: the Brain Coral Network's vetted tiles in 84 HiRISE images, moved onto CTX by registering each image's map-projected browse to the mosaic (`scripts/ctx_coral.py register`: masked normalized cross-correlation at 10 m; shifts of 350–650 m, mostly north; 58 images registered with a distinct peak). Candidates ≥ 50 m inside the brain coral (one tile in from its edge) and from one tile to 1 km outside it; 15 images hold 120 km² of brain coral and 278 km² around it. Labels: the Label tab's CTX sets (`data/reference/ctx_labels/`), the CTX mosaic beside the registered HiRISE browse; the first set was 80 % most likely and 20 % random.
+The USGS block-adjusted CTX mosaics of the exploration zones (about 5 m/pixel) read by HTTP range (`scripts/ctx_mosaic.py`). Brain coral: the Brain Coral Network's vetted tiles in 84 HiRISE images, moved onto CTX by registering each image's map-projected browse to the mosaic (`scripts/ctx_coral.py register`: masked normalized cross-correlation at 10 m; shifts of 350–650 m, mostly north; 58 images registered with a distinct peak). Candidates ≥ 50 m inside the brain coral (one tile in from its edge) and from one tile to 1 km outside it; 15 images hold 120 km² of brain coral and 278 km² around it. Labels: the Label tab's CTX sets (`data/reference/ctx_labels/`), the CTX mosaic beside the registered HiRISE browse; the first set was 80 % most likely and 20 % random, the count set every candidate the ranking could not rule out plus 15 random ones per image.
 
-| Image | Labelled | Craters | ROC area (held out) |
-|---|---|---|---|
-| ESP_019359_2200 | 48 | 22 | 0.857 |
-| ESP_029328_2200 | 54 | 6 | 0.965 |
-| ESP_045508_2190 | 55 | 4 | 1.0 |
-| ESP_045640_2210 | 59 | 2 | 1.0 |
-| ESP_046497_2195 | 54 | 14 | 0.959 |
+Pooled over 15 images, each scored by models that never saw its labels (1315 labelled candidates, 107 craters):
 
-Pooled (270 candidates, 48 craters): ROC area 0.942 for the catalogue-trained classifier alone, 0.956 with people's labels of the other images; 72% of its top 50 are craters. Below the threshold: p<0.05: 0 craters among 145 labelled; p<0.1: 1 craters among 175 labelled; p<0.2: 5 craters among 202 labelled.
+| Model | ROC area | Craters in top 50 | Top 100 | Precision at 50 % / 80 % / 90 % of craters |
+|---|---|---|---|---|
+| CTX catalogue only (Francis et al. 2020) | 0.859 | 66% | 48% | 0.39 / 0.20 / 0.14 |
+| First look: CTX, catalogue + people's labels of the other images | 0.928 | 84% | 63% | 0.74 / 0.37 / 0.27 |
+| Second look alone: HiRISE browse, people's labels | 0.861 | 76% | 53% | 0.53 / 0.24 / 0.12 |
+| Both looks (log odds added) | 0.936 | 94% | 71% | 0.91 / 0.43 / 0.28 |
+
+The second look measures the same features in the image's HiRISE browse (about 3.7 m/pixel, the RDR label's sun), at the place near the registered position (within 20 m or D/5) where the crater templates correlate best (`recentre`, tested on a synthetic crater moved 16–20 m off). It is computed for candidates with a first-look p ≥ 0.02 and every labelled one. Below the threshold: p<0.02: 13 craters among 1020 labelled; p<0.05: 19 craters among 1096 labelled; p<0.1: 25 craters among 1145 labelled. Share of craters by combined p: 0-0.05: 2% of 1096 (mean p 0.005), 0.05-0.2: 15% of 81 (mean p 0.1), 0.2-0.5: 14% of 42 (mean p 0.332), 0.5-0.8: 38% of 26 (mean p 0.669), 0.8-1: 86% of 70 (mean p 0.955). The labelled candidates were chosen by earlier rankings, so these numbers describe the ranking on the kind of candidate people are shown, not on all candidates.
+
+### 6d. Crater counts on brain coral from CTX, against Morgan et al. (2025)
+
+Craters people marked on CTX (one per crater, ≥ 50 m) on 119.7 km² of brain coral and 278.4 km² around it, in the diameter ranges of Morgan et al. (2025) Table 1 (Ismenius Lacus, which these images lie in). 0 craters graded so far, so only the rows for all craters compare like with like; for the fresh rows the count below is every marked crater, an upper limit on the fresh ones.
+
+| Landform | Population | D (m) | Morgan: n / km², age (Ma) | Brain coral (CTX): n, age (Ma, 16–84 %) | Around: n, age (Ma) |
+|---|---|---|---|---|---|
+| CCF | fresh (all marked) | 50–105 | 14 / 491 = 0.029, 3.3 ± 0.9 | 28 (0.234/km²), 26.6 (21.9–31.9) | 39, 15.8 |
+| CCF | fresh (all marked) | 140–280 | 6 / 491 = 0.012, 33.0 ± 12.0 | 2 (0.017/km²), 54.8 (28–95) | 9, 85.2 |
+| CCF | fresh+partial (all marked) | 100–130 | 10 / 491 = 0.020, 30.0 ± 9.0 | 2 (0.017/km²), 31.4 (16.1–54.4) | 10, 53.9 |
+| CCF | fresh+partial (all marked) | 130–240 | 21 / 491 = 0.043, 88.0 ± 19.0 | 2 (0.017/km²), 44.9 (22.9–77.8) | 11, 84.2 |
+| CCF | all | 120–230 | 62 / 491 = 0.126, 194.0 ± 24.0 | 4 (0.033/km²), 60.1 (36.5–92.1) | 17, 97.7 |
+| LDA | fresh (all marked) | 50–150 | 104 / 3665 = 0.028, 2.9 ± 0.28 | 31 (0.259/km²), 27.1 (22.6–32.2) | 52, 19.4 |
+| LDA | fresh (all marked) | 200–480 | 10 / 3665 = 0.003, 21.5 ± 6.55 | 1 (0.008/km²), 104 (44–205) | 9, 258 |
+| LDA | fresh+partial (all marked) | 70–130 | 267 / 3665 = 0.073, 23.1 ± 1.4 | 9 (0.075/km²), 25.7 (18.3–34.9) | 24, 28.2 |
+| LDA | fresh+partial (all marked) | 150–480 | 63 / 3665 = 0.017, 48.0 ± 6.0 | 2 (0.017/km²), 62.8 (32.1–109) | 16, 168 |
+| LDA | all | 150–750 | 293 / 3665 = 0.080, 220.0 ± 13.0 | 2 (0.017/km²), 61.8 (31.6–107) | 19, 196 |
+| LVF | fresh (all marked) | 50–90 | 33 / 1527 = 0.022, 2.58 ± 0.45 | 26 (0.217/km²), 26.7 (21.9–32.2) | 36, 15.8 |
+| LVF | fresh (all marked) | 105–300 | 39 / 1527 = 0.025, 23.7 ± 3.8 | 5 (0.042/km²), 44.1 (28.2–65.2) | 22, 75.9 |
+| LVF | fresh+partial (all marked) | 100–500 | 147 / 1527 = 0.096, 75.0 ± 6.0 | 5 (0.042/km²), 37 (23.6–54.7) | 31, 88.9 |
+| LVF | all | 100–500 | 461 / 1527 = 0.302, 235.0 ± 11.0 | 5 (0.042/km²), 37 (23.6–54.7) | 31, 88.9 |
+
+Completeness: 0 craters among 222 unlabelled candidates drawn at random and labelled since (share under 1.34% at 95 %), so at most 76 craters are missed among the 5683 unlabelled candidates on brain coral and 177 around it. Not measured: craters the detector never proposed (no complete independent count).
 
 ## 7. Degradation (image-based d/D) on synthetic craters
 
@@ -202,6 +226,6 @@ The Analyze page runs a JavaScript port of the detector, the candidate features 
 - The completeness correction is measured on CTX at 12.5 m/pixel; the Analyze page applies it by diameter in pixels to other images, which assumes completeness depends on resolution only.
 - CTX tiles have no illumination metadata: each tile's sun azimuth is fitted to the marked craters and the incidence assumed to be 55°.
 - DTM d/D below about 30 m rests on few DTM posts (1–2 m spacing) and is biased shallow.
-- Model ages from automatic counts have not been checked against a published age of the same area.
+- Model ages from automatic counts have not been checked against a published age of the same area. The CTX counts of section 6d are people's counts on candidates the classifier proposed, over 120 km² (Morgan et al. counted 6602 km² on HiRISE), and are not graded yet.
 - No HiRISE age yet. On a 4 Ma surface the production function expects 0.04 craters ≥ 50 m and 0.0014 ≥ 150 m per km², so one scene's 15–40 km² of brain coral holds about one crater ≥ 50 m; an age needs counts pooled over many scenes (Morgan et al. 2025: 158 images, 6602 km²). `scripts/hirise_labels.py count` (people's labels, brain coral masks) is ready for that and marks a scene whose candidates are not all labelled.
 - Image-based d/D is checked on two DTM scenes only, nearly all of whose craters are heavily degraded; fresh craters are too few there to test the fresh grade.

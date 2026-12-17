@@ -332,6 +332,38 @@ def scene_candidates(obs: str, reg: dict, tiles, mosaic: TiledTiff, d_min: float
     }
 
 
+def search_radius_m(diameter_m: float) -> float:
+    """How far from the registered position the second look searches: the registration's
+    residual (about 20 m, docs/VALIDATION.md 6c) or a fifth of the crater, whichever is larger."""
+    return max(20.0, 0.2 * diameter_m)
+
+
+def recentre(image: np.ndarray, pixel_m: float, sun, row: float, col: float, diameter_m: float):
+    """Features of a candidate in a second image, at the position near (row, col) where the
+    crater templates correlate best: a 5 x 5 grid over the search radius, then two 3 x 3 grids
+    at half the step. Returns (features, row, col)."""
+    from marscrater.detect import TEMPLATE_DEGRADATION, Detection
+    from marscrater.features import candidate_features
+
+    n_t = len(TEMPLATE_DEGRADATION)
+
+    def look(r: float, c: float):
+        f = candidate_features(image, pixel_m, sun, Detection(r, c, diameter_m, 0.0, 0.0))
+        v = f[:n_t]
+        return (float(np.nanmax(v)) if np.isfinite(v).any() else -np.inf), f
+
+    s = search_radius_m(diameter_m) / pixel_m
+    best = (-np.inf, None, row, col)
+    for step, k in ((s / 2, 2), (s / 4, 1), (s / 8, 1)):
+        r0, c0 = (row, col) if best[1] is None else (best[2], best[3])
+        for dr in np.arange(-k, k + 1) * step:
+            for dc in np.arange(-k, k + 1) * step:
+                v, f = look(r0 + dr, c0 + dc)
+                if v > best[0]:
+                    best = (v, f, r0 + dr, c0 + dc)
+    return best[1], best[2], best[3]
+
+
 def _erode_px(a: np.ndarray, n: int) -> np.ndarray:
     """Erosion by a square of half-width n pixels (summed-area table)."""
     c = _box(a.astype(float), n)
@@ -365,14 +397,87 @@ def cmd_candidates(args: argparse.Namespace) -> None:
             print(f"skipped: {err}", flush=True)
 
 
+def second_look(obs: str, z: dict, idx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Features of candidates ``idx`` of image ``obs`` in its HiRISE browse (about 3.7 m/px, the
+    sun of the RDR label), each re-centred within ``search_radius_m``. Cached in browse.npz
+    (missing rows are computed and added). Returns (features, offset_m)."""
+    from hirise_dtm_check import read_sun
+    from PIL import Image
+
+    cache = CACHE / obs / "browse.npz"
+    have: dict[int, tuple[np.ndarray, float]] = {}
+    if cache.exists():
+        with np.load(cache) as c:
+            have = {
+                int(i): (f, o)
+                for i, f, o in zip(c["idx"], c["features"], c["offset_m"], strict=True)
+            }
+    todo = [int(i) for i in idx if int(i) not in have]
+    if todo:
+        label = (CACHE / obs / "RED.LBL").read_text(errors="replace")
+        browse = np.asarray(Image.open(CACHE / obs / "abrowse.jpg").convert("L"), dtype=float)
+        factor = float(label_value(label, "LINE_SAMPLES")) / browse.shape[1]
+        rmap = RdrMap(label, factor)
+        bpx = float(label_value(label, "MAP_SCALE")) * factor
+        sun = read_sun(CACHE / obs / "RED.LBL")
+        reg = json.loads((CACHE / "shifts.json").read_text())[obs]
+        k_lat = 180 / np.pi / 3396190.0
+        for i in todo:
+            la = float(z["lat"][i])
+            dlat = reg["shift_north_m"] * k_lat
+            dlon = reg["shift_east_m"] * k_lat / np.cos(np.radians(la))
+            r, c = rmap.pixel(la - dlat, float(z["lon"][i]) - dlon)
+            f, r2, c2 = recentre(browse, bpx, sun, float(r), float(c), float(z["diameter_m"][i]))
+            have[i] = (f, float(np.hypot(r2 - r, c2 - c) * bpx))
+        keys = np.array(sorted(have))
+        np.savez(
+            cache,
+            idx=keys,
+            features=np.array([have[k][0] for k in keys]),
+            offset_m=np.array([have[k][1] for k in keys]),
+        )
+    return np.array([have[int(i)][0] for i in idx]), np.array([have[int(i)][1] for i in idx])
+
+
+def _logit(p: np.ndarray) -> np.ndarray:
+    p = np.clip(p, 1e-4, 1 - 1e-4)
+    return np.log(p / (1 - p))
+
+
+def ranking_report(p: np.ndarray, y: np.ndarray) -> dict:
+    """ROC area, craters among the first 50 and 100, and precision where the ranking has found
+    half, 80% and 90% of the craters."""
+    from hirise_labels import _auc
+
+    o = np.argsort(-p)
+    found = np.cumsum(y[o])
+    prec = {}
+    for r in (0.5, 0.8, 0.9):
+        k = int(np.searchsorted(found, np.ceil(r * y.sum()))) + 1
+        prec[f"precision_at_recall_{r}"] = round(float(y.sum() * r / k), 3) if y.sum() else None
+    return {
+        "auc": round(_auc(p, y), 3),
+        "craters_in_top_50": round(float(y[o[:50]].mean()), 3),
+        "craters_in_top_100": round(float(y[o[:100]].mean()), 3),
+        **prec,
+    }
+
+
 def cmd_rank(args: argparse.Namespace) -> None:
-    """Crater probability of every CTX candidate. Training: all twelve tiles of the CTX crater
-    catalogue (Francis et al. 2020; scripts/ctx_benchmark.py) plus people's labels on brain coral
-    (weight 5). An image with labels is scored by a model that left that image's labels out, and
+    """Crater probability of every CTX candidate, in two looks.
+
+    First look (CTX): trained on all twelve tiles of the CTX crater catalogue (Francis et al.
+    2020; scripts/ctx_benchmark.py) plus people's labels on brain coral (weight 5).
+    Second look (HiRISE browse): the same features measured in the image's HiRISE browse,
+    re-centred (``recentre``), trained on people's labels only. The two are independent images,
+    so their log odds add (less the prior's, counted once). Candidates under ``--floor`` in the
+    first look keep it. Every labelled image is scored by models that left its labels out, and
     those scores are checked against the labels (docs/validation/ctx_coral_check.json)."""
-    from hirise_labels import _auc, human_labels
+    from hirise_labels import human_labels
     from sklearn.ensemble import HistGradientBoostingClassifier
 
+    if not 0 <= args.floor < 1:
+        sys.exit("--floor must be in [0, 1)")
     train = sorted(Path("data/cache/ctx_candidates").glob("*.npz"))
     if not train:
         sys.exit("no CTX training candidates: run scripts/ctx_benchmark.py candidates first")
@@ -386,7 +491,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
     scenes = {}
     for f in sorted(CACHE.glob("*/candidates.npz")):
         with np.load(f) as z:
-            scenes[f.parent.name] = {k: z[k] for k in ("features", "diameter_m", "region")}
+            scenes[f.parent.name] = {k: z[k] for k in z.files}
     people: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for key, lab in human.items():
         if not key.startswith("CTX-") or lab < 0:
@@ -398,7 +503,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
             people[obs][1].append(lab)
     people = {o: (np.array(i), np.array(y)) for o, (i, y) in people.items()}
 
-    def model(leave_out: str | None):
+    def first_model(leave_out: str | None):
         xs, ys, ws = [x0], [y0], [np.ones(len(y0))]
         for o, (idx, y) in people.items():
             if o != leave_out:
@@ -408,62 +513,279 @@ def cmd_rank(args: argparse.Namespace) -> None:
         clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
         return clf.fit(np.concatenate(xs), np.concatenate(ys), sample_weight=np.concatenate(ws))
 
-    full = model(None)
+    full = first_model(None)
+    p1 = {}
+    for obs, sc in scenes.items():
+        clf = first_model(obs) if obs in people else full
+        p1[obs] = clf.predict_proba(sc["features"])[:, 1] if len(sc["features"]) else np.zeros(0)
+
+    # Second look: candidates that can enter a count, above the floor or labelled.
+    looked: dict[str, np.ndarray] = {}
+    x2: dict[str, np.ndarray] = {}
+    for obs, sc in scenes.items():
+        if not len(sc["row"]):
+            continue
+        need = (sc["region"] >= 0) & (sc["diameter_m"] >= args.d_min) & (p1[obs] >= args.floor)
+        if obs in people:
+            need[people[obs][0]] = True
+        idx = np.flatnonzero(need)
+        if not idx.size:
+            continue
+        fb, off = second_look(obs, sc, idx)
+        looked[obs] = idx
+        x2[obs] = np.c_[fb, np.log(sc["diameter_m"][idx]), sc["region"][idx], off]
+        print(f"{obs}: second look at {idx.size}", flush=True)
+
+    def second_model(leave_out: str | None):
+        xs, ys = [], []
+        for o, (idx, y) in people.items():
+            if o != leave_out and o in looked:
+                pos = np.searchsorted(looked[o], idx)
+                xs.append(x2[o][pos])
+                ys.append(y)
+        x, y = np.concatenate(xs), np.concatenate(ys)
+        clf = HistGradientBoostingClassifier(
+            max_iter=200,
+            learning_rate=0.05,
+            max_depth=3,
+            min_samples_leaf=10,
+            l2_regularization=1.0,
+            random_state=0,
+        )
+        return clf.fit(x, y), float(y.mean())
+
+    full2 = second_model(None) if people else None
     report: dict = {
-        "scheme": "each labelled image scored by a model without its labels",
+        "scheme": "each labelled image scored by models without its labels",
+        "floor": args.floor,
         "images": {},
     }
-    pooled_p, pooled_y, pooled_f = [], [], []
+    pooled = {"first": [], "second": [], "both": [], "y": [], "catalogue": []}
+    clf_cat = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
+    clf_cat.fit(x0, y0)
     for obs, sc in scenes.items():
-        clf = model(obs) if obs in people else full
-        p = clf.predict_proba(sc["features"])[:, 1] if len(sc["features"]) else np.zeros(0)
+        p = p1[obs].copy()
+        p2 = np.full(len(p), np.nan)
+        if full2 is not None and obs in looked:
+            clf2, prior = second_model(obs) if obs in people else full2
+            p2[looked[obs]] = clf2.predict_proba(x2[obs])[:, 1]
+            k = looked[obs]
+            p[k] = 1 / (1 + np.exp(-(_logit(p1[obs][k]) + _logit(p2[k]) - _logit(prior))))
+        np.save(CACHE / obs / "p_ctx.npy", p1[obs])
         np.save(CACHE / obs / "p.npy", p)
         if obs in people:
             idx, y = people[obs]
-            # The Francis-only model too, for comparison.
-            pooled_p.append(p[idx])
-            pooled_y.append(y)
-            report["images"][obs] = {
-                "labelled": int(len(y)),
-                "craters": int(y.sum()),
-                "auc": round(_auc(p[idx], y), 3) if 0 < y.sum() < len(y) else None,
-            }
+            pooled["first"].append(p1[obs][idx])
+            pooled["second"].append(p2[idx])
+            pooled["both"].append(p[idx])
+            pooled["y"].append(y)
+            pooled["catalogue"].append(clf_cat.predict_proba(sc["features"][idx])[:, 1])
+            report["images"][obs] = {"labelled": int(len(y)), "craters": int(y.sum())}
     if people:
-        clf_f = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
-        clf_f.fit(x0, y0)
-        for obs in scenes:  # the same order as pooled_p and pooled_y
-            if obs in people:
-                idx = people[obs][0]
-                pooled_f.append(clf_f.predict_proba(scenes[obs]["features"][idx])[:, 1])
-        p, y, pf = np.concatenate(pooled_p), np.concatenate(pooled_y), np.concatenate(pooled_f)
-        o = np.argsort(-p)
+        pl = {k: np.concatenate(v) for k, v in pooled.items()}
+        y = pl["y"]
         tail = {}
-        for t in (0.05, 0.1, 0.2):
-            k = p < t
+        for t in (0.02, 0.05, 0.1):
+            k = pl["both"] < t
             tail[f"p<{t}"] = {"labelled": int(k.sum()), "craters": int(y[k].sum())}
+        calib = []
+        for lo, hi in ((0, 0.05), (0.05, 0.2), (0.2, 0.5), (0.5, 0.8), (0.8, 1.01)):
+            k = (pl["both"] >= lo) & (pl["both"] < hi)
+            if k.any():
+                calib.append(
+                    {
+                        "p": f"{lo}-{min(hi, 1)}",
+                        "labelled": int(k.sum()),
+                        "mean_p": round(float(pl["both"][k].mean()), 3),
+                        "share_craters": round(float(y[k].mean()), 3),
+                    }
+                )
         report["pooled"] = {
             "labelled": int(len(y)),
             "craters": int(y.sum()),
-            "auc_catalogue_only": round(_auc(pf, y), 3),
-            "auc_catalogue_and_people": round(_auc(p, y), 3),
-            "craters_in_top_50": round(float(y[o[:50]].mean()), 3),
+            "catalogue_only": ranking_report(pl["catalogue"], y),
+            "first_look_ctx": ranking_report(pl["first"], y),
+            "second_look_browse": ranking_report(np.nan_to_num(pl["second"], nan=0.0), y),
+            "both_looks": ranking_report(pl["both"], y),
             "low_probability_tail": tail,
+            "calibration": calib,
         }
         out = Path("docs/validation/ctx_coral_check.json")
         out.write_text(json.dumps(report, indent=1))
         print(json.dumps(report["pooled"], indent=1))
 
 
+def one_per_crater(obs: str, z: dict, p: np.ndarray, human: dict, d_min: float) -> np.ndarray:
+    """Candidates >= d_min m in or around brain coral, one per crater: where several overlap,
+    a labelled crater wins, then any labelled candidate, then the most likely."""
+    from hirise_labels import dedupe
+
+    big = np.flatnonzero((z["diameter_m"] >= d_min) & (z["region"] >= 0))
+    if not big.size:
+        return big
+    lab = np.array([human.get(f"CTX-{obs}:{i}", -9) for i in big])
+    key = p[big] + 10.0 * (lab == 1) + 5.0 * (lab >= -1)
+    return big[dedupe(z["row"][big], z["col"][big], z["diameter_m"][big], key, float(z["pixel_m"]))]
+
+
+def upper_rate(k: int, n: int, level: float = 0.95) -> float:
+    """One-sided upper bound on a share seen as k of n (Clopper-Pearson), by bisection of the
+    binomial tail P(X <= k | n, q) = 1 - level."""
+    from math import comb
+
+    if not 0 <= k <= n or n < 1:
+        raise ValueError("need 0 <= k <= n and n >= 1")
+    if k == n:
+        return 1.0
+
+    def tail(q: float) -> float:
+        return sum(comb(n, j) * q**j * (1 - q) ** (n - j) for j in range(k + 1))
+
+    lo, hi = 0.0, 1.0
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if tail(mid) > 1 - level else (lo, mid)
+    return (lo + hi) / 2
+
+
+def morgan_rows(region: str = "Ismenius Lacus") -> list[dict]:
+    """Rows of Morgan et al. (2025) Table 1 (data/reference/morgan2025_table1.csv)."""
+    import csv
+
+    path = Path("data/reference/morgan2025_table1.csv")
+    with path.open() as fh:
+        rows = list(csv.DictReader(line for line in fh if not line.startswith("#")))
+    return [r for r in rows if r["region"] == region]
+
+
+def _age_entry(n: int, lo: float, hi: float, area_km2: float) -> dict:
+    from marscrater.chronology import poisson_age
+
+    a = poisson_age(n, lo, hi, area_km2)
+    return {
+        "n": n,
+        "density_km2": round(n / area_km2, 4),
+        "age_ma": round(a.median_ma, 2),
+        "age_16_84_ma": [round(a.lower_ma, 2), round(a.upper_ma, 2)],
+    }
+
+
+POPULATION = {"fresh": {"fresh"}, "fresh+partial": {"fresh", "moderate"}}
+
+
+def cmd_count(args: argparse.Namespace) -> None:
+    """Crater counts and Poisson ages inside brain coral and on the ground around it, from the
+    craters people marked (one per crater), in the diameter ranges of Morgan et al. (2025)
+    Table 1, with the share of craters among randomly drawn unlabelled candidates as the
+    completeness check. Writes docs/validation/ctx_coral_counts.json."""
+    from hirise_labels import human_grades, human_labels
+
+    if args.d_min <= 0:
+        sys.exit("--d-min must be positive")
+    human = human_labels(args.labels)
+    grades = human_grades(args.labels)
+    area = {1: 0.0, 0: 0.0}
+    found: dict[int, list[tuple[float, str]]] = {1: [], 0: []}
+    unlabelled = {1: 0, 0: 0}
+    for f in sorted(CACHE.glob("*/candidates.npz")):
+        obs = f.parent.name
+        z = dict(np.load(f))
+        area[1] += float(z["area_inside_km2"])
+        area[0] += float(z["area_outside_km2"])
+        if not len(z["row"]) or not f.with_name("p.npy").exists():
+            continue
+        p = np.load(f.with_name("p.npy"))
+        for i in one_per_crater(obs, z, p, human, args.d_min):
+            key, reg = f"CTX-{obs}:{i}", int(z["region"][i])
+            if human.get(key) == 1:
+                found[reg].append((float(z["diameter_m"][i]), grades.get(key, "")))
+            elif key not in human:
+                unlabelled[reg] += 1
+    # Completeness: candidates drawn at random from the unlabelled ones (the count set's tail
+    # and the random set), as labelled since.
+    drawn = []
+    for name, rule in (("CTX_count", lambda it: it["score"] < 0.1), ("CTX_random", None)):
+        path = args.sets / f"{name}.json"
+        if path.exists():
+            items = json.loads(path.read_text())["items"]
+            drawn += [it["id"] for it in items if rule is None or rule(it)]
+    seen = [human[i] for i in drawn if human.get(i, -9) >= 0]
+    k, n = int(sum(seen)), len(seen)
+    rate = (k / n, upper_rate(k, n)) if n else (None, None)
+    report: dict = {
+        "d_min_m": args.d_min,
+        "area_km2": {"brain_coral": round(area[1], 1), "around": round(area[0], 1)},
+        "graded": int(sum(bool(g) for reg in found.values() for _, g in reg)),
+        "completeness": {
+            "random_candidates_labelled": n,
+            "craters_among_them": k,
+            "share": None if not n else round(rate[0], 4),
+            "share_95_upper": None if not n else round(rate[1], 4),
+            "unlabelled_candidates": {"brain_coral": unlabelled[1], "around": unlabelled[0]},
+            "missed_craters_95_upper": None
+            if not n
+            else {
+                "brain_coral": round(rate[1] * unlabelled[1], 1),
+                "around": round(rate[1] * unlabelled[0], 1),
+            },
+            "not_measured": "craters the detector never proposed (no complete independent count)",
+        },
+        "rows": [],
+    }
+    for r in morgan_rows():
+        lo, hi = float(r["d_min_m"]), float(r["d_max_m"])
+        pop = r["population"]
+        row = {
+            "landform": r["landform"],
+            "population": pop,
+            "d_range_m": [lo, hi],
+            "morgan": {
+                "n": int(r["n"]),
+                "area_km2": float(r["area_km2"]),
+                "density_km2": round(int(r["n"]) / float(r["area_km2"]), 4),
+                "age_ma": float(r["age_ma"]),
+                "err_ma": float(r["err_ma"]),
+            },
+        }
+        for reg, name in ((1, "brain_coral"), (0, "around")):
+            inside = [(x, g) for x, g in found[reg] if lo <= x < hi]
+            graded = [x for x, g in inside if pop == "all" or g in POPULATION[pop]]
+            # "marked": every crater in the range, graded or not (for a fresh row an upper limit).
+            row[name] = {
+                **_age_entry(len(graded), lo, hi, area[reg]),
+                "ungraded_in_range": sum(1 for _, g in inside if not g),
+                "marked": _age_entry(len(inside), lo, hi, area[reg]),
+            }
+        report["rows"].append(row)
+    out = Path("docs/validation/ctx_coral_counts.json")
+    out.write_text(json.dumps(report, indent=1))
+    print(json.dumps({k: v for k, v in report.items() if k != "rows"}, indent=1))
+    for row in report["rows"]:
+        if row["population"] == "all" or report["graded"]:
+            print(
+                row["landform"],
+                row["population"],
+                row["d_range_m"],
+                row["morgan"]["age_ma"],
+                row["brain_coral"]["n"],
+                row["brain_coral"]["age_ma"],
+            )
+
+
 def cmd_chips(args: argparse.Namespace) -> None:
     """Label set: chips of CTX candidates inside and around brain coral (CTX | HiRISE browse,
     registered), most likely first plus a random fifth, deduplicated by probability."""
-    from hirise_labels import CHIP, SPRITE_COLS, _resize, dedupe, human_labels
+    from hirise_labels import CHIP, SPRITE_COLS, _resize, human_labels
     from PIL import Image
 
     if args.n < 1 or args.d_min <= 0 or args.tail < 0:
         sys.exit("need --n >= 1, --d-min > 0 and --tail >= 0")
     if args.threshold is not None and not 0 < args.threshold < 1:
         sys.exit("--threshold must be in (0, 1)")
+    if args.random is not None and not 0 < args.random <= 1:
+        sys.exit("--random must be in (0, 1]")
+    if args.grade and not args.labels:
+        sys.exit("--grade needs --labels (it shows the candidates people marked crater)")
     shifts = json.loads((CACHE / "shifts.json").read_text())
     done = human_labels(args.labels) if args.labels else {}
     rng = np.random.default_rng(args.seed)
@@ -475,13 +797,18 @@ def cmd_chips(args: argparse.Namespace) -> None:
         if not (f.with_name("p.npy")).exists() or not len(z["row"]):
             continue
         p = np.load(f.with_name("p.npy"))
-        big = np.flatnonzero((z["diameter_m"] >= args.d_min) & (z["region"] >= 0))
-        if not big.size:
+        keep = one_per_crater(obs, z, p, done, args.d_min)
+        if not keep.size:
             continue
-        keep = big[dedupe(z["row"][big], z["col"][big], z["diameter_m"][big], p[big])]
+        marked = np.array([i for i in keep if done.get(f"CTX-{obs}:{i}") == 1], dtype=int)
         keep = np.array([i for i in keep if f"CTX-{obs}:{i}" not in done], dtype=int)
         order = keep[np.argsort(-p[keep])]
-        if args.threshold is not None:
+        if args.grade:
+            pick = marked  # the craters people marked, to grade (fresh, moderate, heavy)
+        elif args.random is not None:
+            # A random share of every unlabelled candidate: how many craters the ranking misses.
+            pick = rng.choice(order, size=int(round(args.random * order.size)), replace=False)
+        elif args.threshold is not None:
             # A count set: every candidate the model cannot rule out, and a random sample of the
             # rest to measure how many craters lie below the threshold.
             top, tail = order[p[order] >= args.threshold], order[p[order] < args.threshold]
@@ -492,6 +819,8 @@ def cmd_chips(args: argparse.Namespace) -> None:
             tail = order[n_top:]
             extra = rng.choice(tail, size=min(args.n - n_top, tail.size), replace=False)
             pick = np.concatenate([order[:n_top], extra])
+        if not len(pick):
+            continue
         pick = pick[np.argsort(-p[pick])]
         reg = shifts[obs]
         m = mosaics.setdefault(reg["mosaic"], open_mosaic(reg["mosaic"]))
@@ -540,7 +869,11 @@ def cmd_chips(args: argparse.Namespace) -> None:
         print(f"{obs}: {len(pick)} picked", flush=True)
     if not chips:
         sys.exit("no chips")
-    order = np.argsort([-it["score"] for it in items])
+    order = (
+        rng.permutation(len(items))
+        if args.random is not None
+        else np.argsort([-it["score"] for it in items])
+    )
     chips = [chips[i] for i in order]
     items = [items[i] for i in order]
     nrow = int(np.ceil(len(chips) / SPRITE_COLS))
@@ -550,7 +883,15 @@ def cmd_chips(args: argparse.Namespace) -> None:
         sheet[r * CHIP : (r + 1) * CHIP, c * 2 * CHIP : (c + 1) * 2 * CHIP] = ch
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    stem = "CTX_count" if args.threshold is not None else "CTX_Deuteronilus_Protonilus"
+    stem = (
+        "CTX_grade"
+        if args.grade
+        else "CTX_random"
+        if args.random is not None
+        else "CTX_count"
+        if args.threshold is not None
+        else "CTX_Deuteronilus_Protonilus"
+    )
     Image.fromarray(sheet).save(out / f"{stem}.jpg", quality=75)
     meta = {
         "scene": "CTX mosaics, Deuteronilus and Protonilus",
@@ -562,9 +903,14 @@ def cmd_chips(args: argparse.Namespace) -> None:
         "crop_over_diameter": 3.2,
         "columns": SPRITE_COLS,
         "items": items,
-        "order": "most likely craters first",
+        "order": "random" if args.random is not None else "most likely craters first",
         "set": (
-            f"CTX count set: every candidate ≥ {args.d_min:.0f} m with p ≥ {args.threshold}"
+            f"CTX craters you marked, to grade (1 fresh, 2 moderate, 3 heavy), ≥ {args.d_min:.0f} m"
+            if args.grade
+            else f"CTX random {args.random:.1%} of unlabelled candidates ≥ {args.d_min:.0f} m,"
+            " for completeness"
+            if args.random is not None
+            else f"CTX count set: every candidate ≥ {args.d_min:.0f} m with p ≥ {args.threshold}"
             f" and {args.tail} below per image"
             if args.threshold is not None
             else f"CTX, candidates ≥ {args.d_min:.0f} m in and around brain coral"
@@ -607,7 +953,14 @@ def main(argv: list[str] | None = None) -> int:
     c.set_defaults(func=cmd_candidates)
     rk = sub.add_parser("rank")
     rk.add_argument("--labels", type=Path, nargs="*", help="label CSVs (CTX- ids are used)")
+    rk.add_argument("--floor", type=float, default=0.02, help="second look from this first-look p")
+    rk.add_argument("--d-min", type=float, default=50.0)
     rk.set_defaults(func=cmd_rank)
+    co = sub.add_parser("count")
+    co.add_argument("--labels", type=Path, nargs="+", required=True)
+    co.add_argument("--d-min", type=float, default=50.0)
+    co.add_argument("--sets", type=Path, default=Path("web/labelsets/hirise"))
+    co.set_defaults(func=cmd_count)
     ch = sub.add_parser("chips")
     ch.add_argument("--n", type=int, default=60, help="chips per image")
     ch.add_argument("--d-min", type=float, default=50.0)
@@ -615,6 +968,8 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("--labels", type=Path, nargs="*")
     ch.add_argument("--threshold", type=float, help="count set: every candidate with p >= this")
     ch.add_argument("--tail", type=int, default=15, help="count set: random candidates below")
+    ch.add_argument("--grade", action="store_true", help="the craters people marked, to grade")
+    ch.add_argument("--random", type=float, help="random share of unlabelled candidates")
     ch.add_argument("--out", type=Path, default=Path("web/labelsets/hirise"))
     ch.set_defaults(func=cmd_chips)
     args = ap.parse_args(argv)

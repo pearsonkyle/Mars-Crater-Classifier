@@ -1,9 +1,10 @@
 // The "Label HiRISE" tab: a grid of candidate chips (image | DTM shading) from web/labelsets/hirise/.
-import { LABELS, cycle, fromCsv, toCsv } from "./labelcsv.js";
+import { GRADE_KEYS, LABELS, cycle, fromCsv, toCsv } from "./labelcsv.js";
 import { download } from "../site/plots.js";
 
 const BASE = new URL("../../labelsets/hirise/", import.meta.url);
 const KEY = "mcc-hirise-labels";
+const GRADE_KEY = "mcc-hirise-grades";
 const WHO = "mcc-labeller";
 let PER_PAGE = 12;
 let mounted = false;
@@ -17,6 +18,7 @@ export async function mountLabelSet() {
   const $ = (id) => document.getElementById(id);
   const grid = $("ls-grid"), sel = $("ls-scene"), who = $("ls-who"), progress = $("ls-progress");
   const labels = load(KEY, {});
+  const grades = load(GRADE_KEY, {});
   who.value = load(WHO, "");
   who.addEventListener("change", () => save(WHO, who.value.trim().slice(0, 40)));
   let scenes;
@@ -57,11 +59,15 @@ export async function mountLabelSet() {
     }
   }
 
-  function setLabel(el, it, lab) {
+  function setLabel(el, it, lab, grade) {
     if (lab === undefined) delete labels[it.id]; else labels[it.id] = lab;
+    if (grade) grades[it.id] = grade;
+    else if (lab !== 1) delete grades[it.id];
     save(KEY, labels);
+    save(GRADE_KEY, grades);
     el.dataset.label = lab === undefined ? "" : String(lab);
-    el.querySelector(".ls-tag").textContent = lab === undefined ? "" : LABELS[lab];
+    const g = lab === 1 && grades[it.id] ? ` · ${grades[it.id]}` : "";
+    el.querySelector(".ls-tag").textContent = lab === undefined ? "" : LABELS[lab] + g;
     status();
   }
 
@@ -106,14 +112,15 @@ export async function mountLabelSet() {
     const all = [];
     for (const s of scenes) all.push(...(await (await fetch(new URL(`${s.file || s.scene}.json`, BASE))).json()).items);
     const name = (who.value.trim() || "anonymous").replace(/[^\w-]+/g, "_");
-    download(`hirise_labels_${name}.csv`, toCsv(labels, all, who.value.trim()), "text/csv");
+    download(`hirise_labels_${name}.csv`, toCsv(labels, all, who.value.trim(), undefined, grades), "text/csv");
   });
   $("ls-import").addEventListener("change", async (e) => {
     const f = e.target.files[0];
     if (!f) return;
     try {
-      const { labels: got, skipped } = fromCsv(await f.text());
-      Object.assign(labels, got); save(KEY, labels); render();
+      const { labels: got, grades: gg, skipped } = fromCsv(await f.text());
+      Object.assign(labels, got); Object.assign(grades, gg);
+      save(KEY, labels); save(GRADE_KEY, grades); render();
       progress.textContent += ` · imported ${Object.keys(got).length}` + (skipped ? `, skipped ${skipped} malformed rows` : "");
     } catch (err) { progress.textContent = err.message; }
     e.target.value = "";
@@ -129,6 +136,9 @@ export async function mountLabelSet() {
       focus = Math.max(0, Math.min(items.length - 1, focus + move));
     } else if (key === "y" || key === "n" || key === "u") {
       setLabel(cells[focus], items[focus], { y: 1, n: 0, u: -1 }[key]);
+      focus = Math.min(items.length - 1, focus + 1);
+    } else if (e.key in GRADE_KEYS) {
+      setLabel(cells[focus], items[focus], 1, GRADE_KEYS[e.key]);
       focus = Math.min(items.length - 1, focus + 1);
     } else if (key === "c") {
       circles = !circles; render(); e.preventDefault(); return;

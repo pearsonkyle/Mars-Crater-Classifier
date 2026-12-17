@@ -166,6 +166,27 @@ def human_labels(paths: list[Path]) -> dict[str, int]:
     return out
 
 
+GRADES = ("fresh", "moderate", "heavy")  # Morgan et al. (2025), Mangold (2003) Fig. 7
+
+
+def human_grades(paths: list[Path]) -> dict[str, str]:
+    """id -> degradation grade of candidates people marked crater and graded; later files win."""
+    import csv
+
+    out: dict[str, str] = {}
+    for p in paths:
+        with p.open(newline="") as fh:
+            for r in csv.DictReader(fh):
+                g = (r.get("grade") or "").strip()
+                if not g:
+                    continue
+                if g not in GRADES:
+                    sys.exit(f"{p}: unknown grade {g!r} (use {', '.join(GRADES)})")
+                if int(r["label"]) == 1:
+                    out[r["id"]] = g
+    return out
+
+
 def cmd_train(args: argparse.Namespace) -> None:
     from sklearn.ensemble import HistGradientBoostingClassifier
 
@@ -235,10 +256,15 @@ def _scores(p: np.ndarray, y: np.ndarray) -> dict:
     return out
 
 
-def dedupe(row: np.ndarray, col: np.ndarray, diam: np.ndarray, key: np.ndarray) -> np.ndarray:
+def dedupe(
+    row: np.ndarray, col: np.ndarray, diam: np.ndarray, key: np.ndarray, pixel_m: float
+) -> np.ndarray:
     """Indices that keep one candidate per crater: a candidate is dropped when a higher-key one
     lies within half its radius and differs in size by under a factor 2 (the first stage keeps
-    every scale at a place)."""
+    every scale at a place). Rows and columns in pixels of ``pixel_m``, diameters in metres."""
+    if pixel_m <= 0:
+        raise ValueError("pixel_m must be positive")
+    diam = np.asarray(diam, dtype=float) / pixel_m
     order = np.argsort(-key)
     kept: list[int] = []
     for i in order:
@@ -387,14 +413,22 @@ def cmd_chips(args: argparse.Namespace) -> None:
     img, dtm, _, px, sun = read_scene(args.folder)
     s = np.load(CACHE / f"{args.folder.name}.npz")
     big = np.flatnonzero((s["diameter_m"] >= args.d_min) & (s["label"] >= -1))
-    keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], s["score"][big])]
+    keep = big[
+        dedupe(
+            s["row"][big], s["col"][big], s["diameter_m"][big], s["score"][big], float(s["pixel_m"])
+        )
+    ]
     rng = np.random.default_rng(args.seed)
     p_file = CACHE / f"{args.folder.name}_order.npy"
     if args.complete:
         if not p_file.exists():
             sys.exit(f"{p_file} missing: run `hirise_labels.py rank` first")
         prob = np.load(p_file)
-        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], prob[big])]
+        keep = big[
+            dedupe(
+                s["row"][big], s["col"][big], s["diameter_m"][big], prob[big], float(s["pixel_m"])
+            )
+        ]
         done = human_labels(args.labels) if args.labels else {}
         # Every candidate of the scene at this size (one per crater), so that the labels give a
         # count; those already labelled count from the label files and are not shown again.
@@ -404,7 +438,11 @@ def cmd_chips(args: argparse.Namespace) -> None:
         if not p_file.exists():
             sys.exit(f"{p_file} missing: run `hirise_labels.py rank` first")
         prob = np.load(p_file)
-        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], prob[big])]
+        keep = big[
+            dedupe(
+                s["row"][big], s["col"][big], s["diameter_m"][big], prob[big], float(s["pixel_m"])
+            )
+        ]
         done = human_labels(args.labels) if args.labels else {}
         keep = np.array([i for i in keep if f"{args.folder.name}:{i}" not in done], dtype=int)
         # Most likely craters first, plus a random share of the rest so the precision of the
@@ -417,7 +455,15 @@ def cmd_chips(args: argparse.Namespace) -> None:
         pick = pick[np.argsort(-prob[pick])]
     else:
         prob = None
-        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], s["score"][big])]
+        keep = big[
+            dedupe(
+                s["row"][big],
+                s["col"][big],
+                s["diameter_m"][big],
+                s["score"][big],
+                float(s["pixel_m"]),
+            )
+        ]
         # Every DTM crater (rare) and an equal share of the rest, so the set is not all coral.
         crater = keep[s["label"][keep] == 1]
         rest = keep[s["label"][keep] != 1]
@@ -727,7 +773,11 @@ def cmd_count(args: argparse.Namespace) -> None:
         big = np.flatnonzero(
             (s["diameter_m"] >= args.d_min) & (s["diameter_m"] < args.d_max) & (s["label"] >= -1)
         )
-        keep = big[dedupe(s["row"][big], s["col"][big], s["diameter_m"][big], prob[big])]
+        keep = big[
+            dedupe(
+                s["row"][big], s["col"][big], s["diameter_m"][big], prob[big], float(s["pixel_m"])
+            )
+        ]
         bi = (s["row"][keep] // block).astype(int)
         bj = (s["col"][keep] // block).astype(int)
         inb = (bi < inside.shape[0]) & (bj < inside.shape[1])
@@ -736,7 +786,15 @@ def cmd_count(args: argparse.Namespace) -> None:
         # (a crater labelled at another scale of the same place counts once, by dedupe).
         yes = np.array([i for i in big if human.get(f"{folder.name}:{i}") == 1], dtype=int)
         yes = (
-            yes[dedupe(s["row"][yes], s["col"][yes], s["diameter_m"][yes], prob[yes])]
+            yes[
+                dedupe(
+                    s["row"][yes],
+                    s["col"][yes],
+                    s["diameter_m"][yes],
+                    prob[yes],
+                    float(s["pixel_m"]),
+                )
+            ]
             if yes.size
             else yes
         )
@@ -804,7 +862,11 @@ def cmd_summary(args: argparse.Namespace) -> None:
             kc = (ch[:, 0] >= lo) & (ch[:, 0] < hi) if len(ch) else np.zeros(0, bool)
             yes = np.flatnonzero((d >= lo) & (d < hi) & (lab == 1))
             n = (
-                len(dedupe(s["row"][yes], s["col"][yes], d[yes], s["score"][yes]))
+                len(
+                    dedupe(
+                        s["row"][yes], s["col"][yes], d[yes], s["score"][yes], float(s["pixel_m"])
+                    )
+                )
                 if yes.size
                 else 0
             )

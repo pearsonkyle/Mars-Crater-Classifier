@@ -359,22 +359,86 @@ def ctx_coral_section() -> list[str]:
         return ["No CTX labels by people yet."]
     r = json.loads(f.read_text())
     q = r["pooled"]
+    names = (
+        ("catalogue_only", "CTX catalogue only (Francis et al. 2020)"),
+        ("first_look_ctx", "First look: CTX, catalogue + people's labels of the other images"),
+        ("second_look_browse", "Second look alone: HiRISE browse, people's labels"),
+        ("both_looks", "Both looks (log odds added)"),
+    )
     out = [
-        "| Image | Labelled | Craters | ROC area (held out) |",
-        "|---|---|---|---|",
+        f"Pooled over {len(r['images'])} images, each scored by models that never saw its labels"
+        f" ({q['labelled']} labelled candidates, {q['craters']} craters):",
+        "",
+        "| Model | ROC area | Craters in top 50 | Top 100 | Precision at 50 % / 80 % / 90 % of craters |",
+        "|---|---|---|---|---|",
     ]
-    for name, v in r["images"].items():
-        out.append(f"| {name} | {v['labelled']} | {v['craters']} | {v['auc']} |")
+    for key, name in names:
+        m = q[key]
+        out.append(
+            f"| {name} | {m['auc']} | {m['craters_in_top_50']:.0%} | {m['craters_in_top_100']:.0%}"
+            f" | {m['precision_at_recall_0.5']:.2f} / {m['precision_at_recall_0.8']:.2f}"
+            f" / {m['precision_at_recall_0.9']:.2f} |"
+        )
     tail = "; ".join(
         f"{k}: {v['craters']} craters among {v['labelled']} labelled"
         for k, v in q["low_probability_tail"].items()
     )
+    cal = ", ".join(
+        f"{c['p']}: {c['share_craters']:.0%} of {c['labelled']} (mean p {c['mean_p']})"
+        for c in q["calibration"]
+    )
     out += [
         "",
-        f"Pooled ({q['labelled']} candidates, {q['craters']} craters): ROC area"
-        f" {q['auc_catalogue_only']} for the catalogue-trained classifier alone,"
-        f" {q['auc_catalogue_and_people']} with people's labels of the other images;"
-        f" {q['craters_in_top_50']:.0%} of its top 50 are craters. Below the threshold: {tail}.",
+        "The second look measures the same features in the image's HiRISE browse (about 3.7 m/pixel,"
+        " the RDR label's sun), at the place near the registered position (within 20 m or D/5) where"
+        " the crater templates correlate best (`recentre`, tested on a synthetic crater moved 16–20 m"
+        f" off). It is computed for candidates with a first-look p ≥ {r['floor']} and every labelled one."
+        f" Below the threshold: {tail}. Share of craters by combined p: {cal}. The labelled"
+        " candidates were chosen by earlier rankings, so these numbers describe the ranking on"
+        " the kind of candidate people are shown, not on all candidates.",
+    ]
+    return out
+
+
+def ctx_counts_section() -> list[str]:
+    f = DOCS / "validation/ctx_coral_counts.json"
+    if not f.exists():
+        return ["Not run yet (`scripts/ctx_coral.py count`)."]
+    r = json.loads(f.read_text())
+    c = r["completeness"]
+    out = [
+        f"Craters people marked on CTX (one per crater, ≥ {r['d_min_m']:.0f} m) on"
+        f" {r['area_km2']['brain_coral']} km² of brain coral and {r['area_km2']['around']} km² around"
+        f" it, in the diameter ranges of Morgan et al. (2025) Table 1 (Ismenius Lacus, which these"
+        f" images lie in). {r['graded']} craters graded so far, so only the rows for all craters"
+        " compare like with like; for the fresh rows the count below is every marked crater, an"
+        " upper limit on the fresh ones.",
+        "",
+        "| Landform | Population | D (m) | Morgan: n / km², age (Ma) | Brain coral (CTX): n, age (Ma, 16–84 %) | Around: n, age (Ma) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in r["rows"]:
+        m, bc, ar = row["morgan"], row["brain_coral"], row["around"]
+        lo, hi = row["d_range_m"]
+        use_graded = r["graded"] > 0 or row["population"] == "all"
+        pop = row["population"] if use_graded else row["population"] + " (all marked)"
+        bc, ar = (bc, ar) if use_graded else (bc["marked"], ar["marked"])
+        out.append(
+            f"| {row['landform']} | {pop} | {lo:.0f}–{hi:.0f} | {m['n']} / {m['area_km2']:.0f}"
+            f" = {m['density_km2']:.3f}, {m['age_ma']} ± {m['err_ma']} | {bc['n']}"
+            f" ({bc['density_km2']:.3f}/km²), {bc['age_ma']:.3g}"
+            f" ({bc['age_16_84_ma'][0]:.3g}–{bc['age_16_84_ma'][1]:.3g}) | {ar['n']}, {ar['age_ma']:.3g} |"
+        )
+    out += [
+        "",
+        f"Completeness: {c['craters_among_them']} craters among {c['random_candidates_labelled']}"
+        " unlabelled candidates drawn at random and labelled since (share under"
+        f" {c['share_95_upper']:.2%} at 95 %), so at most"
+        f" {c['missed_craters_95_upper']['brain_coral']:.0f} craters are missed among the"
+        f" {c['unlabelled_candidates']['brain_coral']} unlabelled candidates on brain coral and"
+        f" {c['missed_craters_95_upper']['around']:.0f} around it. Not measured: "
+        + c["not_measured"]
+        + ".",
     ]
     return out
 
@@ -502,9 +566,14 @@ def main() -> int:
         " ≥ 50 m inside the brain coral (one tile in from its edge) and from one tile to 1 km"
         " outside it; 15 images hold 120 km² of brain coral and 278 km² around it. Labels: the"
         " Label tab's CTX sets (`data/reference/ctx_labels/`), the CTX mosaic beside the"
-        " registered HiRISE browse; the first set was 80 % most likely and 20 % random.",
+        " registered HiRISE browse; the first set was 80 % most likely and 20 % random, the count"
+        " set every candidate the ranking could not rule out plus 15 random ones per image.",
         "",
         *ctx_coral_section(),
+        "",
+        "### 6d. Crater counts on brain coral from CTX, against Morgan et al. (2025)",
+        "",
+        *ctx_counts_section(),
         "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",
@@ -527,7 +596,9 @@ def main() -> int:
         "- CTX tiles have no illumination metadata: each tile's sun azimuth is fitted to the marked"
         " craters and the incidence assumed to be 55°.",
         "- DTM d/D below about 30 m rests on few DTM posts (1–2 m spacing) and is biased shallow.",
-        "- Model ages from automatic counts have not been checked against a published age of the same area.",
+        "- Model ages from automatic counts have not been checked against a published age of the same area."
+        " The CTX counts of section 6d are people's counts on candidates the classifier proposed, over"
+        " 120 km² (Morgan et al. counted 6602 km² on HiRISE), and are not graded yet.",
         "- No HiRISE age yet. On a 4 Ma surface the production function expects 0.04 craters ≥ 50 m"
         " and 0.0014 ≥ 150 m per km², so one scene's 15–40 km² of brain coral holds about one"
         " crater ≥ 50 m; an age needs counts pooled over many scenes (Morgan et al. 2025: 158"

@@ -5,6 +5,26 @@
   "lat_deg": null,
   "lon_deg": null,
   "dtm": "",
+  "set": "CTX craters you marked, to grade (1 fresh, 2 moderate, 3 heavy), \u2265 50 m",
+  "file": "CTX_grade",
+  "n": 104
+ },
+ {
+  "scene": "CTX mosaics, Deuteronilus and Protonilus",
+  "terrain": "CTX (left) and the HiRISE browse (right), brain coral and the ground around it",
+  "lat_deg": null,
+  "lon_deg": null,
+  "dtm": "",
+  "set": "CTX random 1.5% of unlabelled candidates \u2265 50 m, for completeness",
+  "file": "CTX_random",
+  "n": 282
+ },
+ {
+  "scene": "CTX mosaics, Deuteronilus and Protonilus",
+  "terrain": "CTX (left) and the HiRISE browse (right), brain coral and the ground around it",
+  "lat_deg": null,
+  "lon_deg": null,
+  "dtm": "",
   "set": "CTX count set: every candidate \u2265 50 m with p \u2265 0.1 and 15 below per image",
   "file": "CTX_count",
   "n": 1085
