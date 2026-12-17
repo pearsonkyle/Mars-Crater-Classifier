@@ -1,6 +1,6 @@
 # Validation
 
-marscrater 0.4.0, written by `scripts/make_validation.py` on 2026-12-17. Do not edit by hand.
+marscrater 0.5.0, written by `scripts/make_validation.py` on 2026-12-17. Do not edit by hand.
 
 ## 1. Crater retention ages (chronology, production function, Poisson ages)
 
@@ -207,6 +207,32 @@ Craters people marked on CTX (one per crater, ≥ 50 m) on 119.7 km² of brain c
 | LVF | all | 100–500 | 461 / 1527 = 0.302, 235.0 ± 11.0 | 5 (0.042/km²), 37 (23.6–54.7) | 31, 88.9 |
 
 Completeness: 0 craters among 222 unlabelled candidates drawn at random and labelled since (share under 1.34% at 95 %), so at most 76 craters are missed among the 5683 unlabelled candidates on brain coral and 177 around it. Not measured: craters the detector never proposed (no complete independent count).
+
+### 6e. Open datasets, topography and resolution
+
+Open sets turned into candidates (`scripts/open_sets.py`): DoMars16k 43693 (873 craters; all craters, 2619 non-craters drawn at random), HiRISE landmarks v3.2 4414 (593 craters). Scored on the 1315 people's CTX labels (107 craters, 15 images), each image held out; the second look here uses the image features only (the ranking also gives it D, region and offset).
+
+| Training | CTX look ROC | Browse look ROC | Both: ROC, top 50, precision at 50 % |
+|---|---|---|---|
+| Catalogue + people (no open set) | 0.914 | 0.828 | 0.917, 90%, 0.88 |
+| + DoMars16k in the CTX look | 0.928 | 0.828 | 0.921, 90%, 0.84 |
+| + HiRISE landmarks in the browse look | 0.914 | 0.842 | 0.92, 90%, 0.81 |
+| + both, weight 0.2 | 0.917 | 0.84 | 0.916, 94%, 0.84 |
+| No open set, without the pixel-size feature | 0.919 | 0.827 | 0.918, 88%, 0.85 |
+
+With 107 craters a ROC area is uncertain by about 0.015, so the open sets help each look alone a little and leave the combined ranking unchanged; they are not used in the ranking. The pixel-size feature can be dropped at no cost.
+
+Resolution: people's HiRISE labels (681, 43 craters; pixels 1.0 m, 2.0 m), each scene held out.
+
+| Trained on | ROC (all features) | ROC (without pixel size) |
+|---|---|---|
+| CTX only (5–6 m/px) | 0.732 | 0.73 |
+| CTX and the other HiRISE scenes | 0.75 | 0.726 |
+| The other HiRISE scenes only | 0.79 | 0.785 |
+
+A CTX-trained model ranks HiRISE candidates better than chance but worse than one trained on HiRISE, and adding CTX to HiRISE training does not help: the image features are scale-free, but brain coral looks different at 1 m than at 5 m. Each resolution keeps its own model.
+
+Topography (figure `docs/figures/model_comparison.png`): on HiRISE the stereo DTM lifts the ROC area from 0.78 to 0.82 and the top 50 from 26 % to 44 % craters (`hirise_labels.py rank`). On CTX, MESA's 18 m DEM adds nothing: alone it ranks at chance and with the two looks the area falls slightly (section 6c's JSON, `mesa_alone`, `both_looks_and_mesa`). Labelled craters ≥ 150 m find their deepest point in MESA 20–90 m (one 200 m) from their CTX position with bowls only 1–2 % of D deep there, so the DEM is registered but too smooth for these craters.
 
 ## 7. Degradation (image-based d/D) on synthetic craters
 

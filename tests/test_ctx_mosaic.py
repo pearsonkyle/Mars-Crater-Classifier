@@ -53,3 +53,31 @@ def test_geography(mosaic) -> None:
     assert np.isclose(east, north) and np.isclose(north, 0.001 * np.pi / 180 * 3396190.0)
     img, (r0, c0) = m.window((39.9, 39.8), (20.1, 20.2))
     assert (r0, c0) == (100, 100) and img.shape == (100, 100)
+
+
+def test_float_cog_reads_windows_like_tifffile(tmp_path: Path) -> None:
+    """MESA's DEM is a 1.4 TB BigTIFF COG (float32, DEFLATE, floating-point predictor): the reader
+    takes only the tile-table entries it needs. Checked against tifffile on a small copy."""
+    rng = np.random.default_rng(1)
+    a = (rng.normal(0, 300, (1100, 1500)) - 3000).astype(np.float32)
+    a[:40, :60] = -9999.0
+    p = tmp_path / "dem.tif"
+    tifffile.imwrite(p, a, tile=(512, 512), compression="deflate", predictor=3, bigtiff=True)
+    cog = cm.FloatCog(str(p), shape_hint=a.shape)
+    assert cog.shape == a.shape and cog.tile == (512, 512)
+    for r0, r1, c0, c1 in ((0, 100, 0, 100), (500, 530, 1000, 1500), (1090, 1105, 1490, 1510)):
+        got = cog.read(r0, r1, c0, c1)
+        want = np.full((r1 - r0, c1 - c0), np.nan, np.float32)
+        rr, cc = min(r1, 1100), min(c1, 1500)
+        want[: rr - r0, : cc - c0] = a[r0:rr, c0:cc]
+        want[want == -9999.0] = np.nan
+        np.testing.assert_array_equal(got, want)
+
+
+def test_mesa_grid_matches_its_description() -> None:
+    """Pixel of a longitude and latitude on MESA's 18 m grid (docs/DATA_DESCRIPTION.md 4):
+    col = (lon + 180) / 360 x 1,185,494, row = (90 - lat) / 180 x 592,747 (pixel corners)."""
+    r, c = cm.mesa_pixel(40.0, 25.0)
+    assert c == pytest.approx((25 + 180) / 360 * 1185494)
+    assert r == pytest.approx((90 - 40) / 180 * 592747)
+    assert pytest.approx(17.99999925, rel=1e-8) == cm.MESA_PIXEL_M

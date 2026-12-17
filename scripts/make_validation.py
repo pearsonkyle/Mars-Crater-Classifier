@@ -443,6 +443,77 @@ def ctx_counts_section() -> list[str]:
     return out
 
 
+def open_sets_section() -> list[str]:
+    f = DOCS / "validation/open_sets_check.json"
+    if not f.exists():
+        return ["Not run yet (`scripts/open_sets.py evaluate`)."]
+    r = json.loads(f.read_text())
+    a, t = r["ctx_ablation"], r["resolution_transfer"]
+    o = r["open_sets"]
+    names = {
+        "people_and_catalogue_only": "Catalogue + people (no open set)",
+        "with_domars_w1": "+ DoMars16k in the CTX look",
+        "with_hirise_landmarks_w1": "+ HiRISE landmarks in the browse look",
+        "with_both_w0.2": "+ both, weight 0.2",
+        "without_pixel_size_feature": "No open set, without the pixel-size feature",
+    }
+    out = [
+        f"Open sets turned into candidates (`scripts/open_sets.py`): DoMars16k"
+        f" {o['domars16k']['candidates']} ({o['domars16k']['craters']} craters; {o['domars16k']['used']}),"
+        f" HiRISE landmarks v3.2 {o['hirise_landmarks_v3_2']['candidates']}"
+        f" ({o['hirise_landmarks_v3_2']['craters']} craters). Scored on the"
+        f" {r['ctx_labels']['labelled']} people's CTX labels ({r['ctx_labels']['craters']} craters,"
+        f" {r['ctx_labels']['images']} images), each image held out; {r['note']}.",
+        "",
+        "| Training | CTX look ROC | Browse look ROC | Both: ROC, top 50, precision at 50 % |",
+        "|---|---|---|---|",
+    ]
+    for k, name in names.items():
+        v = a[k]
+        b = v["both"]
+        out.append(
+            f"| {name} | {v['first_look_auc']} | {v['second_look_auc']} | {b['auc']},"
+            f" {b['craters_in_top_50']:.0%}, {b['precision_at_recall_0.5']:.2f} |"
+        )
+    out += [
+        "",
+        "With 107 craters a ROC area is uncertain by about 0.015, so the open sets help each look"
+        " alone a little and leave the combined ranking unchanged; they are not used in the"
+        " ranking. The pixel-size feature can be dropped at no cost.",
+        "",
+        f"Resolution: people's HiRISE labels ({t['hirise_labels']['labelled']},"
+        f" {t['hirise_labels']['craters']} craters; pixels"
+        f" {', '.join(f'{v} m' for v in sorted(set(t['pixel_m'].values())))}), each scene held out.",
+        "",
+        "| Trained on | ROC (all features) | ROC (without pixel size) |",
+        "|---|---|---|",
+    ]
+    for k, name in (
+        ("trained_on_ctx_only", "CTX only (5–6 m/px)"),
+        ("trained_on_ctx_and_other_hirise_scenes", "CTX and the other HiRISE scenes"),
+        ("trained_on_other_hirise_scenes", "The other HiRISE scenes only"),
+    ):
+        out.append(
+            f"| {name} | {t['all_features'][k]['auc']} | {t['without_pixel_size_feature'][k]['auc']} |"
+        )
+    out += [
+        "",
+        "A CTX-trained model ranks HiRISE candidates better than chance but worse than one trained"
+        " on HiRISE, and adding CTX to HiRISE training does not help: the image features are"
+        " scale-free, but brain coral looks different at 1 m than at 5 m. Each resolution keeps"
+        " its own model.",
+        "",
+        "Topography (figure `docs/figures/model_comparison.png`): on HiRISE the stereo DTM lifts"
+        " the ROC area from 0.78 to 0.82 and the top 50 from 26 % to 44 % craters"
+        " (`hirise_labels.py rank`). On CTX, MESA's 18 m DEM adds nothing: alone it ranks at"
+        " chance and with the two looks the area falls slightly (section 6c's JSON,"
+        " `mesa_alone`, `both_looks_and_mesa`). Labelled craters ≥ 150 m find their deepest point in MESA 20–90 m (one 200 m)"
+        " from their CTX position with bowls only 1–2 % of D deep there, so the DEM is"
+        " registered but too smooth for these craters.",
+    ]
+    return out
+
+
 def main() -> int:
     t1, worst = table1()
     lines = [
@@ -574,6 +645,10 @@ def main() -> int:
         "### 6d. Crater counts on brain coral from CTX, against Morgan et al. (2025)",
         "",
         *ctx_counts_section(),
+        "",
+        "### 6e. Open datasets, topography and resolution",
+        "",
+        *open_sets_section(),
         "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",

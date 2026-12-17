@@ -131,6 +131,124 @@ class TiledTiff:
         return self.read(r0, r1, c0, c1), (r0, c0)
 
 
+MESA_DEM = (
+    "https://planetarydems.s3.us-west-2.amazonaws.com/mars/mesa/v1/dem/mesa_mars_dem_18m_v1.tif"
+)
+MESA_SHAPE = (592747, 1185494)  # rows, columns of the 18 m grid (MESA docs/DATA_DESCRIPTION.md 4)
+MESA_PIXEL_M = 360 / MESA_SHAPE[1] * np.pi / 180 * MARS_RADIUS_M
+
+
+def mesa_pixel(lat: float, lon: float) -> tuple[float, float]:
+    """(row, col) on MESA's grid, measured from the upper-left corner (lon -180, lat 90)."""
+    return (90 - lat) / 180 * MESA_SHAPE[0], (lon + 180) / 360 * MESA_SHAPE[1]
+
+
+class FloatCog:
+    """A tiled float32 BigTIFF (DEFLATE, optional floating-point predictor), read a tile at a
+    time. Only the first IFD is parsed; each tile's offset and size are read from the tile
+    tables when the tile is first needed, so a 1.4 TB file costs a few kB per tile.
+    Nodata (-9999) is returned as NaN."""
+
+    NODATA = -9999.0
+
+    def __init__(self, source: str, cache: Path | None = None, shape_hint=None) -> None:
+        import struct
+
+        self.source, self.cache = source, cache
+        self._range = _file_range if Path(source).exists() else _http_range
+        head = self._range(source, 0, 65536)
+        if head[:2] != b"II" or struct.unpack("<H", head[2:4])[0] != 43:
+            raise ValueError("expected a little-endian BigTIFF")
+        ifd = struct.unpack("<Q", head[8:16])[0]
+        if ifd + 8 > len(head):
+            head = head + self._range(source, len(head), ifd + 65536)
+        n = struct.unpack("<Q", head[ifd : ifd + 8])[0]
+        sizes = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 11: 4, 12: 8, 16: 8, 17: 8, 18: 8}
+        fmt = {1: "B", 3: "H", 4: "I", 16: "Q"}
+        tags: dict[int, tuple[int, int, int, bytes]] = {}
+        for k in range(n):
+            e = head[ifd + 8 + 20 * k : ifd + 28 + 20 * k]
+            code, typ, count = struct.unpack("<HHQ", e[:12])
+            tags[code] = (typ, count, sizes.get(typ, 1), e[12:20])
+
+        def value(code: int) -> int:
+            typ, _, _, raw = tags[code]
+            return struct.unpack("<" + fmt[typ], raw[: struct.calcsize(fmt[typ])])[0]
+
+        self.shape = (value(257), value(256))
+        self.tile = (value(323), value(322))
+        self.compression = value(259)
+        self.predictor = value(317) if 317 in tags else 1
+        if value(258) != 32 or (339 in tags and value(339) != 3):
+            raise ValueError("expected float32 samples")
+        self._tables = {}
+        for code in (324, 325):  # TileOffsets, TileByteCounts
+            typ, count, size, raw = tags[code]
+            where = struct.unpack("<Q", raw)[0] if count * size > 8 else None
+            self._tables[code] = (typ, size, where, raw)
+        self.tiles_across = -(-self.shape[1] // self.tile[1])
+        self._entries: dict[int, tuple[int, int]] = {}
+
+    def _entry(self, k: int) -> tuple[int, int]:
+        import struct
+
+        if k not in self._entries:
+            got = []
+            for code in (324, 325):
+                typ, size, where, raw = self._tables[code]
+                b = (
+                    raw
+                    if where is None
+                    else self._range(self.source, where + k * size, where + (k + 1) * size)
+                )
+                f = {4: "<I", 16: "<Q"}[typ]
+                got.append(
+                    struct.unpack(
+                        f, (b if where is not None else raw[k * size : (k + 1) * size])[:size]
+                    )[0]
+                )
+            self._entries[k] = (got[0], got[1])
+        return self._entries[k]
+
+    def _tile(self, ti: int, tj: int) -> np.ndarray:
+        import imagecodecs
+
+        th, tw = self.tile
+        path = self.cache / f"{ti}_{tj}.bin" if self.cache else None
+        if path is not None and path.exists():
+            raw = path.read_bytes()
+        else:
+            off, n = self._entry(ti * self.tiles_across + tj)
+            raw = self._range(self.source, off, off + n) if n else b""
+            if path is not None:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(raw)
+        if not raw:
+            return np.full((th, tw), np.nan, np.float32)
+        data = imagecodecs.zlib_decode(raw) if self.compression in (8, 32946) else raw
+        a = np.frombuffer(data, "<f4")[: th * tw].reshape(th, tw, 1)
+        if self.predictor == 3:
+            a = imagecodecs.floatpred_decode(a.copy(), axis=-2)
+        a = np.array(a, dtype=np.float32).reshape(th, tw)
+        a[a == self.NODATA] = np.nan
+        return a
+
+    def read(self, r0: int, r1: int, c0: int, c1: int) -> np.ndarray:
+        """Values [r0:r1, c0:c1]; NaN outside the raster and where it has no data."""
+        out = np.full((r1 - r0, c1 - c0), np.nan, np.float32)
+        th, tw = self.tile
+        a0, a1 = max(r0, 0), min(r1, self.shape[0])
+        b0, b1 = max(c0, 0), min(c1, self.shape[1])
+        for ti in range(a0 // th, (a1 - 1) // th + 1 if a1 > a0 else 0):
+            for tj in range(b0 // tw, (b1 - 1) // tw + 1 if b1 > b0 else 0):
+                t = self._tile(ti, tj)
+                y0, x0 = ti * th, tj * tw
+                ys, ye = max(a0, y0), min(a1, y0 + th)
+                xs, xe = max(b0, x0), min(b1, x0 + tw)
+                out[ys - r0 : ye - r0, xs - c0 : xe - c0] = t[ys - y0 : ye - y0, xs - x0 : xe - x0]
+        return out
+
+
 def open_mosaic(name: str, root: Path = Path("data/cache/ctx_tiles")) -> TiledTiff:
     if name not in MOSAICS:
         raise ValueError(f"unknown mosaic {name!r}; one of {sorted(MOSAICS)}")

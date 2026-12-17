@@ -1,0 +1,8 @@
+data,model,labelled,craters,roc_area,precision_top_50
+CTX (5 m/px) on brain coral,Catalogue-trained only,1315,107,0.859,0.66
+CTX (5 m/px) on brain coral,CTX image,1315,107,0.928,0.84
+CTX (5 m/px) on brain coral,HiRISE browse alone,1315,107,0.861,0.76
+CTX (5 m/px) on brain coral,CTX + HiRISE browse,1315,107,0.936,0.94
+CTX (5 m/px) on brain coral,CTX + browse + MESA DEM,1315,107,0.926,0.96
+HiRISE (1–2 m/px),Image,681,43,0.779,0.26
+HiRISE (1–2 m/px),Image + stereo DTM,681,43,0.824,0.44

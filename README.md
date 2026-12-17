@@ -23,6 +23,9 @@ The browser runs a port of this package, tested against it to 1e-6. Locally:
 | ![](docs/figures/ctx_counts.png) | ![](docs/figures/hirise_example.png) |
 | Counts corrected for completeness are right on average but scatter by a factor 1.7 per 25 km tile. | On HiRISE brain coral it is not ready: the template stage marks cells as craters and the CTX classifier does not carry over. Stereo DTMs of eight scenes label craters on smooth ground but are fooled by brain coral cells, so HiRISE needs labels by people: the Analyze page's Label HiRISE tab collects them. |
 
+| ![](docs/figures/model_comparison.png) | |
+| Every classifier on people's labels, each image held out: on CTX the HiRISE browse as a second look lifts precision (MESA's 18 m DEM does not); on HiRISE the stereo DTM does. | |
+
 ## How it works
 
 1. **Detection** (`marscrater.detect`). The detector renders a simple crater (a 1:5 bowl with a
@@ -68,6 +71,9 @@ print(poisson_age(n=104, d_min_m=50, d_max_m=150, area_km2=3665))  # 2.9 Ma, Tab
   Mars*, Data 5(3), 70; https://github.com/aliFrancis/mars-crater-catalogue (CC BY 4.0).
 - HiRISE RDRs and DTMs: McEwen, A. S. et al. (2007), JGR 112, E05S02; https://www.uahirise.org/dtm/
   (PDS, public domain).
+- Extra training tiles (`scripts/open_sets.py`): HiRISE landmarks v3.2 (Doran et al. 2020) and
+  DoMars16k (Wilhelm et al. 2020), both CC BY 4.0, downloaded to `data/external/` (not committed).
+- Topography for CTX: MESA, the 18 m global DEM (Mitchell et al. 2026, CC BY 4.0), read by HTTP range.
 
 ## References
 
@@ -75,11 +81,23 @@ print(poisson_age(n=104, d_min_m=50, d_max_m=150, area_km2=3665))  # 2.9 Ma, Tab
   size-frequency data, Icarus 37, 467–474.
 - Fassett, C. I. & Thomson, B. J. (2014), Crater degradation on the lunar maria: topographic
   diffusion and the rate of erosion on the Moon, JGR Planets 119, 2255–2271.
-- Francis, A. et al. (2020), A Multi-Annotator Survey of Sub-km Craters on Mars, Data 5, 70.
+- Doran, G., Dunkel, E., Lu, S. & Wagstaff, K. (2020), Mars orbital image (HiRISE) labeled data
+  set version 3.2, Zenodo, doi:10.5281/zenodo.4002935 (CC BY 4.0).
+- Francis, A., Brown, J., Cameron, T., Crawford Clarke, R., Dodd, R., Hurdle, J., Neave, M.,
+  Nowakowska, J., Patel, V., Puttock, A., Redmond, O., Ruban, A., Ruban, D., Savage, M., Vermeer, W.,
+  Whelan, A., Sidiropoulos, P. & Muller, J.-P. (2020), A Multi-Annotator Survey of Sub-km Craters on
+  Mars, Data 5, 70; data doi:10.5281/zenodo.3946647 (CC BY 4.0).
 - Hartmann, W. K. (2005), Martian cratering 8: Isochron refinement and the chronology of Mars,
   Icarus 174, 294–320.
 - Hartmann, W. K. & Daubar, I. J. (2016), Martian cratering 11: Utilizing decameter scale crater
   populations to study Martian history, Meteoritics & Planetary Science 52, 493–510.
+- Lagain, A., Benedix, G. K., Servis, K., Baratoux, D., Doucet, L. S., Rajšić, A., Devillepoix,
+  H. A. R., Bland, P. A., Towner, M. C., Sansom, E. K. & Miljković, K. (2021), The Tharsis mantle
+  source of depleted shergottites revealed by 90 million impact craters, Nature Communications 12,
+  6352 (the CTX crater database down to 25 m; not public, so not compared).
+- Mitchell, W. H., Stucky de Quay, G., Goudge, T. A., Li, E., Quayum, R., Freeman, W. T. & Perron,
+  J. T. (2026), MESA: Mars Elevation from Shading and Altimetry, in preparation; data
+  s3://planetarydems/mars/mesa/v1/ (CC BY 4.0).
 - Levy, J. S. et al. (2009), Concentric crater fill in Utopia Planitia: history and interaction
   between glacial "brain terrain" and periglacial mantle processes, Icarus 202, 462–476.
 - Mangold, N. (2003), Geomorphic analysis of lobate debris aprons on Mars at MOC scale, JGR 108, 8021.
@@ -99,6 +117,9 @@ print(poisson_age(n=104, d_min_m=50, d_max_m=150, area_km2=3665))  # 2.9 Ma, Tab
   *Impact and Explosion Cratering*, 489–509.
 - Watters, W. A. et al. (2015), Geometry of small, fresh impact craters on Mars: depth-diameter
   relations, JGR Planets 120, 226–254.
+- Wilhelm, T., Geis, M., Püttschneider, J., Sievernich, T., Weber, T., Wohlfarth, K. & Wöhler, C.
+  (2020), DoMars16k: A Diverse Dataset for Weakly Supervised Geomorphologic Analysis on Mars, Remote
+  Sensing 12, 3981; data doi:10.5281/zenodo.4291940 (CC BY 4.0).
 
 ## Licence
 

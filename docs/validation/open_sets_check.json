@@ -1,0 +1,121 @@
+{
+ "ctx_labels": {
+  "labelled": 1315,
+  "craters": 107,
+  "images": 15
+ },
+ "open_sets": {
+  "domars16k": {
+   "candidates": 43693,
+   "craters": 873,
+   "used": "all craters, 2619 non-craters drawn at random"
+  },
+  "hirise_landmarks_v3_2": {
+   "candidates": 4414,
+   "craters": 593
+  }
+ },
+ "note": "the second look here uses the image features only (the ranking also gives it D, region and offset)",
+ "ctx_ablation": {
+  "people_and_catalogue_only": {
+   "first_look_auc": 0.914,
+   "second_look_auc": 0.828,
+   "both": {
+    "auc": 0.917,
+    "craters_in_top_50": 0.9,
+    "craters_in_top_100": 0.67,
+    "precision_at_recall_0.5": 0.877,
+    "precision_at_recall_0.8": 0.325,
+    "precision_at_recall_0.9": 0.238
+   }
+  },
+  "with_domars_w1": {
+   "first_look_auc": 0.928,
+   "second_look_auc": 0.828,
+   "both": {
+    "auc": 0.921,
+    "craters_in_top_50": 0.9,
+    "craters_in_top_100": 0.7,
+    "precision_at_recall_0.5": 0.836,
+    "precision_at_recall_0.8": 0.348,
+    "precision_at_recall_0.9": 0.228
+   }
+  },
+  "with_hirise_landmarks_w1": {
+   "first_look_auc": 0.914,
+   "second_look_auc": 0.842,
+   "both": {
+    "auc": 0.92,
+    "craters_in_top_50": 0.9,
+    "craters_in_top_100": 0.68,
+    "precision_at_recall_0.5": 0.811,
+    "precision_at_recall_0.8": 0.312,
+    "precision_at_recall_0.9": 0.237
+   }
+  },
+  "with_both_w0.2": {
+   "first_look_auc": 0.917,
+   "second_look_auc": 0.84,
+   "both": {
+    "auc": 0.916,
+    "craters_in_top_50": 0.94,
+    "craters_in_top_100": 0.67,
+    "precision_at_recall_0.5": 0.836,
+    "precision_at_recall_0.8": 0.338,
+    "precision_at_recall_0.9": 0.227
+   }
+  },
+  "without_pixel_size_feature": {
+   "first_look_auc": 0.919,
+   "second_look_auc": 0.827,
+   "both": {
+    "auc": 0.918,
+    "craters_in_top_50": 0.88,
+    "craters_in_top_100": 0.67,
+    "precision_at_recall_0.5": 0.849,
+    "precision_at_recall_0.8": 0.349,
+    "precision_at_recall_0.9": 0.204
+   }
+  }
+ },
+ "resolution_transfer": {
+  "hirise_labels": {
+   "labelled": 681,
+   "craters": 43
+  },
+  "pixel_m": {
+   "ESP_016287_2205": 2.0,
+   "ESP_033653_2225": 1.0,
+   "ESP_062519_2210": 1.0,
+   "PSP_001410_2210": 1.0
+  },
+  "all_features": {
+   "trained_on_ctx_only": {
+    "auc": 0.732,
+    "craters_in_top_50": 0.28
+   },
+   "trained_on_ctx_and_other_hirise_scenes": {
+    "auc": 0.75,
+    "craters_in_top_50": 0.28
+   },
+   "trained_on_other_hirise_scenes": {
+    "auc": 0.79,
+    "craters_in_top_50": 0.26
+   }
+  },
+  "without_pixel_size_feature": {
+   "trained_on_ctx_only": {
+    "auc": 0.73,
+    "craters_in_top_50": 0.22
+   },
+   "trained_on_ctx_and_other_hirise_scenes": {
+    "auc": 0.726,
+    "craters_in_top_50": 0.32
+   },
+   "trained_on_other_hirise_scenes": {
+    "auc": 0.785,
+    "craters_in_top_50": 0.26
+   }
+  }
+ }
+}

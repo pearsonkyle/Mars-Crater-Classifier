@@ -439,6 +439,46 @@ def second_look(obs: str, z: dict, idx: np.ndarray) -> tuple[np.ndarray, np.ndar
     return np.array([have[int(i)][0] for i in idx]), np.array([have[int(i)][1] for i in idx])
 
 
+def dem_look(obs: str, z: dict, idx: np.ndarray) -> np.ndarray:
+    """Topography of candidates ``idx`` of image ``obs`` in MESA, the 18 m global DEM (Mitchell
+    et al. 2026; predicted from one CTX image, MOLA and the sun by a network trained on CTX
+    stereo DEMs, so it is not independent of the CTX image): ``profile_features`` on the DEM
+    resampled to square 18 m posts. Cached in mesa.npz; missing rows are computed and added."""
+    from ctx_mosaic import MESA_DEM, MESA_PIXEL_M, FloatCog, mesa_pixel
+
+    from marscrater.render import _sample
+    from marscrater.topography import profile_features
+
+    cache = CACHE / obs / "mesa.npz"
+    have: dict[int, np.ndarray] = {}
+    if cache.exists():
+        with np.load(cache) as c:
+            have = {int(i): f for i, f in zip(c["idx"], c["features"], strict=True)}
+    todo = [int(i) for i in idx if int(i) not in have]
+    if todo:
+        lat, lon = z["lat"][todo], z["lon"][todo]
+        pad = 3.0 * float(np.max(z["diameter_m"][todo])) / MESA_PIXEL_M + 4
+        coslat = np.cos(np.radians(float(np.mean(lat))))
+        (ra, ca), (rb, cb) = mesa_pixel(lat.max(), lon.min()), mesa_pixel(lat.min(), lon.max())
+        r0, r1 = int(ra - pad), int(rb + pad) + 1
+        c0, c1 = int(ca - pad / coslat), int(cb + pad / coslat) + 1
+        cog = FloatCog(MESA_DEM, cache=Path("data/cache/mesa"))
+        dem = cog.read(r0, r1, c0, c1).astype(float)
+        # Square posts: columns are 18 m x cos(latitude) apart.
+        n_c = int((c1 - c0) * coslat)
+        cc = np.arange(n_c) / coslat
+        rr = np.arange(r1 - r0, dtype=float)
+        sq = _sample(dem, *np.meshgrid(rr, np.clip(cc, 0, dem.shape[1] - 1), indexing="ij"))
+        for i, la, lo in zip(todo, lat, lon, strict=True):
+            r, c = mesa_pixel(float(la), float(lo))
+            have[i] = profile_features(
+                sq, MESA_PIXEL_M, r - r0 - 0.5, (c - c0 - 0.5) * coslat, float(z["diameter_m"][i])
+            )
+        keys = np.array(sorted(have))
+        np.savez(cache, idx=keys, features=np.array([have[k] for k in keys]))
+    return np.array([have[int(i)] for i in idx])
+
+
 def _logit(p: np.ndarray) -> np.ndarray:
     p = np.clip(p, 1e-4, 1 - 1e-4)
     return np.log(p / (1 - p))
@@ -522,6 +562,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
     # Second look: candidates that can enter a count, above the floor or labelled.
     looked: dict[str, np.ndarray] = {}
     x2: dict[str, np.ndarray] = {}
+    x3: dict[str, np.ndarray] = {}  # MESA topography (--mesa)
     for obs, sc in scenes.items():
         if not len(sc["row"]):
             continue
@@ -534,14 +575,20 @@ def cmd_rank(args: argparse.Namespace) -> None:
         fb, off = second_look(obs, sc, idx)
         looked[obs] = idx
         x2[obs] = np.c_[fb, np.log(sc["diameter_m"][idx]), sc["region"][idx], off]
+        if args.mesa:
+            x3[obs] = np.c_[
+                dem_look(obs, sc, idx), np.log(sc["diameter_m"][idx]), sc["region"][idx]
+            ]
         print(f"{obs}: second look at {idx.size}", flush=True)
 
-    def second_model(leave_out: str | None):
+    def second_model(leave_out: str | None, xx: dict | None = None):
+        """People-only model on the features ``xx`` (default: the browse look)."""
+        xx = x2 if xx is None else xx
         xs, ys = [], []
         for o, (idx, y) in people.items():
             if o != leave_out and o in looked:
                 pos = np.searchsorted(looked[o], idx)
-                xs.append(x2[o][pos])
+                xs.append(xx[o][pos])
                 ys.append(y)
         x, y = np.concatenate(xs), np.concatenate(ys)
         clf = HistGradientBoostingClassifier(
@@ -555,12 +602,14 @@ def cmd_rank(args: argparse.Namespace) -> None:
         return clf.fit(x, y), float(y.mean())
 
     full2 = second_model(None) if people else None
+    full3 = second_model(None, x3) if people and args.mesa else None
     report: dict = {
         "scheme": "each labelled image scored by models without its labels",
         "floor": args.floor,
         "images": {},
     }
-    pooled = {"first": [], "second": [], "both": [], "y": [], "catalogue": []}
+    pooled: dict[str, list] = {"first": [], "second": [], "both": [], "y": [], "catalogue": []}
+    pooled |= {"mesa": [], "with_mesa": [], "image": [], "idx": []}
     clf_cat = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
     clf_cat.fit(x0, y0)
     for obs, sc in scenes.items():
@@ -571,6 +620,13 @@ def cmd_rank(args: argparse.Namespace) -> None:
             p2[looked[obs]] = clf2.predict_proba(x2[obs])[:, 1]
             k = looked[obs]
             p[k] = 1 / (1 + np.exp(-(_logit(p1[obs][k]) + _logit(p2[k]) - _logit(prior))))
+        p3 = np.full(len(p), np.nan)
+        pm = p.copy()  # the two looks and MESA's topography, with a DEM
+        if full3 is not None and obs in looked:
+            clf3, prior3 = second_model(obs, x3) if obs in people else full3
+            k = looked[obs]
+            p3[k] = clf3.predict_proba(x3[obs])[:, 1]
+            pm[k] = 1 / (1 + np.exp(-(_logit(p[k]) + _logit(p3[k]) - _logit(prior3))))
         np.save(CACHE / obs / "p_ctx.npy", p1[obs])
         np.save(CACHE / obs / "p.npy", p)
         if obs in people:
@@ -578,6 +634,10 @@ def cmd_rank(args: argparse.Namespace) -> None:
             pooled["first"].append(p1[obs][idx])
             pooled["second"].append(p2[idx])
             pooled["both"].append(p[idx])
+            pooled["mesa"].append(p3[idx])
+            pooled["with_mesa"].append(pm[idx])
+            pooled["image"].append(np.full(len(idx), obs))
+            pooled["idx"].append(idx)
             pooled["y"].append(y)
             pooled["catalogue"].append(clf_cat.predict_proba(sc["features"][idx])[:, 1])
             report["images"][obs] = {"labelled": int(len(y)), "craters": int(y.sum())}
@@ -607,11 +667,26 @@ def cmd_rank(args: argparse.Namespace) -> None:
             "first_look_ctx": ranking_report(pl["first"], y),
             "second_look_browse": ranking_report(np.nan_to_num(pl["second"], nan=0.0), y),
             "both_looks": ranking_report(pl["both"], y),
+            **(
+                {
+                    "mesa_alone": ranking_report(np.nan_to_num(pl["mesa"], nan=0.0), y),
+                    "both_looks_and_mesa": ranking_report(pl["with_mesa"], y),
+                }
+                if args.mesa
+                else {}
+            ),
             "low_probability_tail": tail,
             "calibration": calib,
         }
         out = Path("docs/validation/ctx_coral_check.json")
         out.write_text(json.dumps(report, indent=1))
+        # Held-out scores of every labelled candidate, for the comparison figure.
+        cols = ["catalogue", "first", "second", "both", "mesa", "with_mesa"]
+        with Path("docs/validation/ctx_coral_scores.csv").open("w") as fh:
+            fh.write("image,idx,label," + ",".join(cols) + "\n")
+            for j in range(len(y)):
+                vals = ",".join("" if np.isnan(pl[c][j]) else f"{pl[c][j]:.5f}" for c in cols)
+                fh.write(f"{pl['image'][j]},{pl['idx'][j]},{y[j]},{vals}\n")
         print(json.dumps(report["pooled"], indent=1))
 
 
@@ -955,6 +1030,12 @@ def main(argv: list[str] | None = None) -> int:
     rk.add_argument("--labels", type=Path, nargs="*", help="label CSVs (CTX- ids are used)")
     rk.add_argument("--floor", type=float, default=0.02, help="second look from this first-look p")
     rk.add_argument("--d-min", type=float, default=50.0)
+    rk.add_argument(
+        "--mesa",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="also a model with MESA's 18 m topography (reported; label sets use the two looks)",
+    )
     rk.set_defaults(func=cmd_rank)
     co = sub.add_parser("count")
     co.add_argument("--labels", type=Path, nargs="+", required=True)

@@ -410,6 +410,75 @@ def hirise_example() -> None:
     )
 
 
+def _pr_curve(p: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    o = np.argsort(-p)
+    tp = np.cumsum(y[o])
+    return tp / max(y.sum(), 1), tp / np.arange(1, len(y) + 1)
+
+
+def model_comparison() -> None:
+    """Precision against recall of every model on people's labels, each image or scene scored by
+    models that never saw its labels: CTX with and without the HiRISE browse and MESA's DEM,
+    HiRISE with and without its stereo DTM."""
+    from hirise_labels import _auc
+
+    ctx_f, hi_f = VAL / "ctx_coral_scores.csv", VAL / "hirise_people_scores.csv"
+    if not (ctx_f.exists() and hi_f.exists()):
+        print("score files missing: run ctx_coral.py rank and hirise_labels.py rank")
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(15, 6.5))
+    out = []
+    panels = (
+        (
+            ctx_f,
+            "CTX (5 m/px) on brain coral",
+            (
+                ("catalogue", "Catalogue-trained only", "#9a9a9a", "--"),
+                ("first", "CTX image", "#1f6fb2", "-"),
+                ("second", "HiRISE browse alone", "#7fb24a", "-"),
+                ("both", "CTX + HiRISE browse", "#c0562b", "-"),
+                ("with_mesa", "CTX + browse + MESA DEM", "#6a3d9a", ":"),
+            ),
+        ),
+        (
+            hi_f,
+            "HiRISE (1–2 m/px)",
+            (
+                ("image", "Image", "#1f6fb2", "-"),
+                ("image_dtm", "Image + stereo DTM", "#c0562b", "-"),
+            ),
+        ),
+    )
+    for ax, (f, title, models) in zip(axes, panels, strict=True):
+        with f.open() as fh:
+            rows = list(csv.DictReader(fh))
+        y = np.array([int(r["label"]) for r in rows])
+        for key, name, color, ls in models:
+            p = np.array([float(r[key]) if r[key] else 0.0 for r in rows])
+            rec, prec = _pr_curve(p, y)
+            auc = _auc(p, y)
+            ax.plot(rec, prec, color=color, ls=ls, lw=2.2, label=f"{name} (ROC area {auc:.2f})")
+            out.append(
+                [title, name, len(y), int(y.sum()), round(auc, 3), round(float(prec[49]), 3)]
+            )
+        ax.axhline(y.mean(), color="#bbbbbb", lw=1)
+        ax.set(
+            xlim=(0, 1),
+            ylim=(0, 1.02),
+            xlabel="Recall (share of people's craters found)",
+            ylabel="Precision (share of the ranked candidates that are craters)",
+            title=f"{title}: {len(y)} labelled, {int(y.sum())} craters",
+        )
+        ax.legend(loc="lower left", fontsize=9.5)
+    fig.suptitle("Crater classifiers on people's labels, each image held out", fontweight="bold")
+    save(
+        fig,
+        "model_comparison",
+        ["data", "model", "labelled", "craters", "roc_area", "precision_top_50"],
+        out,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -418,6 +487,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     bench = json.loads((VAL / "ctx/benchmark.json").read_text())
     table1()
+    model_comparison()
     ctx_pr(bench)
     ctx_calibration(bench)
     ctx_counts(bench)

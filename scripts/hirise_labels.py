@@ -586,6 +586,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
         "pooled": {},
     }
     pooled: dict = {"image": ([], []), "image+dtm": ([], [])}
+    scores: list[tuple[str, int, int, float, float]] = []  # held-out scores, for the figure
     for held, s in scenes.items():
         others = [scenes[n] for n in labelled if n != held]
         out = {}
@@ -624,6 +625,10 @@ def cmd_rank(args: argparse.Namespace) -> None:
                         for v in np.percentile(meas[ok, 1] / meas[ok, 0], [10, 90])
                     ],
                 }
+            scores += [
+                (held, int(i), int(yy), float(out["image"][i]), float(out["image+dtm"][i]))
+                for i, yy in zip(k, yk, strict=True)
+            ]
             for name, p in out.items():
                 pk = p[k]
                 pooled[name][0].append(pk)
@@ -635,6 +640,9 @@ def cmd_rank(args: argparse.Namespace) -> None:
             report["scenes"][held] = row
             msg += f"; ROC area image {row['image']['auc']}, image+DTM {row['image+dtm']['auc']}"
         print(msg, flush=True)
+    with Path("docs/validation/hirise_people_scores.csv").open("w") as fh:
+        fh.write("scene,idx,label,image,image_dtm\n")
+        fh.writelines(f"{a},{b},{c},{d:.5f},{e:.5f}\n" for a, b, c, d, e in scores)
     for name, (ps, ys) in pooled.items():
         p, y = np.concatenate(ps), np.concatenate(ys)
         o = np.argsort(-p)
