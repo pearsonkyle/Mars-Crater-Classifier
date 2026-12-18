@@ -81,3 +81,13 @@ def test_mesa_grid_matches_its_description() -> None:
     assert c == pytest.approx((25 + 180) / 360 * 1185494)
     assert r == pytest.approx((90 - 40) / 180 * 592747)
     assert pytest.approx(17.99999925, rel=1e-8) == cm.MESA_PIXEL_M
+
+
+def test_east_longitudes_wrap_onto_a_mosaic_given_in_negative_degrees() -> None:
+    from ctx_mosaic import TiledTiff
+
+    m = TiledTiff.__new__(TiledTiff)  # coordinates only: a mosaic from -170 E, as Erebus Montes
+    m.lon0, m.lat0, m.deg_per_px = -170.08, 40.69, (1e-4, 1e-4)
+    assert np.allclose(m.pixel(39.0, 191.0), m.pixel(39.0, -169.0))
+    lat, lon = m.latlon(*m.pixel(39.0, 191.0))
+    assert np.isclose(lat, 39.0) and np.isclose(lon, 191.0)  # east longitudes, 0 to 360

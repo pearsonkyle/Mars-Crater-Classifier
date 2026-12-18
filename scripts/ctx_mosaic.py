@@ -21,7 +21,14 @@ from pathlib import Path
 import numpy as np
 
 BASE = "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/CTX_EZs"
-MOSAICS = {"Deuteronilus1_2", "Protonilus", "Ismenius_Cavus", "Arcadia_Planitia", "Arcadia"}
+MOSAICS = {
+    "Deuteronilus1_2",
+    "Protonilus",
+    "Ismenius_Cavus",
+    "Arcadia_Planitia",
+    "Arcadia",
+    "Erebus_Montes",
+}
 MARS_RADIUS_M = 3396190.0  # the mosaics' sphere (GeoDoubleParams)
 
 
@@ -76,11 +83,17 @@ class TiledTiff:
         self.tiles_across = -(-self.shape[1] // self.tile[1])
 
     def pixel(self, lat: float, lon: float) -> tuple[float, float]:
-        """(row, col) of a planetocentric latitude and east longitude; pixel centres at x.5."""
-        return (self.lat0 - lat) / self.deg_per_px[1], (lon - self.lon0) / self.deg_per_px[0]
+        """(row, col) of a planetocentric latitude and east longitude (any 360° convention: a
+        mosaic given from -180° takes 0-360° longitudes too); pixel centres at x.5."""
+        return (self.lat0 - lat) / self.deg_per_px[1], np.mod(
+            lon - self.lon0, 360.0
+        ) / self.deg_per_px[0]
 
     def latlon(self, row: float, col: float) -> tuple[float, float]:
-        return self.lat0 - row * self.deg_per_px[1], self.lon0 + col * self.deg_per_px[0]
+        """Latitude and east longitude (0-360°) of a pixel position."""
+        return self.lat0 - row * self.deg_per_px[1], np.mod(
+            self.lon0 + col * self.deg_per_px[0], 360.0
+        )
 
     def metres_per_px(self, lat: float) -> tuple[float, float]:
         """(along a row, i.e. east; along a column, i.e. north) at latitude ``lat``."""

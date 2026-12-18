@@ -5,6 +5,16 @@
   "lat_deg": null,
   "lon_deg": null,
   "dtm": "",
+  "set": "CTX re-check: 116 candidates from both regions, some seen before, in random order (tests whether north and south were judged alike)",
+  "file": "CTX_recheck",
+  "n": 116
+ },
+ {
+  "scene": "CTX mosaics, Deuteronilus and Protonilus",
+  "terrain": "CTX (left) and the HiRISE browse (right), brain coral and the ground around it",
+  "lat_deg": null,
+  "lon_deg": null,
+  "dtm": "",
   "set": "CTX, every unlabelled candidate \u2265 50 m with p \u2265 0.02, not yet seen",
   "file": "CTX_next",
   "n": 132
@@ -18,6 +28,16 @@
   "set": "CTX craters you marked, to grade (1 fresh, 2 moderate, 3 heavy), \u2265 50 m",
   "file": "CTX_grade",
   "n": 104
+ },
+ {
+  "scene": "CTX mosaics, Deuteronilus and Protonilus",
+  "terrain": "CTX (left) and the HiRISE browse (right), brain coral and the ground around it",
+  "lat_deg": null,
+  "lon_deg": null,
+  "dtm": "",
+  "set": "CTX Erebus Montes (38\u201339\u00b0N, 190\u2013194\u00b0E): every candidate \u2265 50 m with p \u2265 0.02 and 30 below per image",
+  "file": "CTX_erebus",
+  "n": 151
  },
  {
   "scene": "CTX mosaics, Deuteronilus and Protonilus",

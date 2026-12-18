@@ -219,6 +219,10 @@ By latitude, every marked crater (graded or not), sites split at 41° N. The two
 | Around | 70-130 | 8 / 80.2, 34.5 (24.1–47.5) | 15 / 173.1, 28.8 (22.2–36.7) | 0.823 |
 | Around | 130-240 | 4 / 80.2, 117 (71.2–179) | 7 / 173.1, 89 (60.7–125) | 0.751 |
 
+![](figures/small_craters_latitude.png)
+
+Per site (figure; `docs/figures/small_craters_latitude.csv`), the 50–105 m craters drop between 39.8° N and 40.6° N, inside Deuteronilus and in the same labelling round, and stay low through Protonilus. The climate model's freeze-thaw history (copied from Mars-Liquid-Water-Climatology, `data/reference/freeze_thaw_history.csv`; Laskar et al. 2004 obliquity, 1° grid) steps from about 0.1 % to 3 % of the last 5 Myr near 40° N. A candidate link, not a result: the northern sites were labelled in a later round, which a blind re-check (label set `CTX_recheck`, plan in `data/reference/ctx_labels/recheck_r1_plan.json`) tests; images nobody has labelled (ESP_045937_2190, ESP_048851_2190, ESP_051264_2195) are left out of every count.
+
 ### 6e. Open datasets, topography and resolution
 
 Open sets turned into candidates (`scripts/open_sets.py`): DoMars16k 43693 (873 craters; all craters, 2619 non-craters drawn at random), HiRISE landmarks v3.2 4414 (593 craters). Scored on the 1315 people's CTX labels (107 craters, 15 images), each image held out; the second look here uses the image features only (the ranking also gives it D, region and offset).

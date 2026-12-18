@@ -479,6 +479,76 @@ def model_comparison() -> None:
     )
 
 
+def small_craters_latitude() -> None:
+    """Density of the 50-105 m craters people marked on CTX, per site (brain coral and the ground
+    around it together), against latitude, beside the freeze-thaw history of the climate model
+    (share of the last 5 Myr with ground ice and a surface above 250 K, Laskar et al. 2004
+    obliquity; data/reference/freeze_thaw_history.csv)."""
+    from scipy.stats import chi2
+
+    f = VAL / "ctx_coral_counts.json"
+    ft = ROOT / "data/reference/freeze_thaw_history.csv"
+    if not (f.exists() and ft.exists()):
+        print("ctx_coral_counts.json or freeze_thaw_history.csv missing")
+        return
+    r = json.loads(f.read_text())
+    with ft.open() as fh:
+        hist = list(csv.DictReader(line for line in fh if not line.startswith("#")))
+    lat_h = np.array([float(h["lat"]) for h in hist])
+    both = np.array([float(h["frac_both_5myr"]) for h in hist])
+    fig, ax = plt.subplots(figsize=(10, 6))
+    rows = []
+    for s_ in sorted(r["sites"], key=lambda x: x["lat_deg"]):
+        a = s_["area_km2"]["brain_coral"] + s_["area_km2"]["around"]
+        n = s_["marked"]["brain_coral"]["50-105 m"] + s_["marked"]["around"]["50-105 m"]
+        lo = chi2.ppf(0.16, 2 * n) / 2 if n else 0.0  # Poisson 68 % interval (Garwood)
+        hi = chi2.ppf(0.84, 2 * n + 2) / 2
+        place = "Protonilus" if s_["lat_deg"] >= 41 else "Deuteronilus"
+        ax.errorbar(
+            s_["lat_deg"],
+            n / a,
+            yerr=[[n / a - lo / a], [hi / a - n / a]],
+            fmt="o",
+            color="#1f77b4" if place == "Deuteronilus" else "#d62728",
+            ms=4 + a / 6,
+            capsize=3,
+        )
+        rows.append(
+            [
+                s_["lat_deg"],
+                place,
+                round(a, 2),
+                n,
+                round(n / a, 4),
+                round(lo / a, 4),
+                round(hi / a, 4),
+            ]
+        )
+    ax.set(
+        xlabel="Latitude (°N)",
+        ylabel="50–105 m craters marked per km²",
+        title="Small craters per site against the freeze-thaw history",
+        xlim=(38, 43.2),
+    )
+    ax.plot([], [], "o", color="#1f77b4", label="Deuteronilus sites (labelled in round 1)")
+    ax.plot([], [], "o", color="#d62728", label="Protonilus sites (labelled in round 2)")
+    tw = ax.twinx()
+    k = (lat_h >= 38) & (lat_h <= 43.2)
+    tw.step(
+        lat_h[k], 100 * both[k], where="mid", color="0.4", ls="--", label="freeze-thaw, last 5 Myr"
+    )
+    tw.set_ylabel("Time with ice and T > 250 K, last 5 Myr (%)")
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = tw.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, loc="center right", fontsize=9.5)
+    save(
+        fig,
+        "small_craters_latitude",
+        ["lat_deg", "place", "area_km2", "n_50_105m", "per_km2", "per_km2_16", "per_km2_84"],
+        rows,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -488,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     bench = json.loads((VAL / "ctx/benchmark.json").read_text())
     table1()
     model_comparison()
+    small_craters_latitude()
     ctx_pr(bench)
     ctx_calibration(bench)
     ctx_counts(bench)

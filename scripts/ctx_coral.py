@@ -29,6 +29,7 @@ CACHE = Path("data/cache/ctx_coral")
 MOSAIC_EXTENTS = {  # east longitude, latitude (deg), read from the GeoTIFF headers
     "Deuteronilus1_2": ((19.41, 25.77), (37.23, 42.83)),
     "Protonilus": ((45.79, 50.42), (40.40, 43.94)),
+    "Erebus_Montes": ((189.92, 194.28), (37.31, 40.69)),
 }
 
 
@@ -820,6 +821,7 @@ def cmd_count(args: argparse.Namespace) -> None:
     if any(not -90 < e < 90 for e in args.lat_edges):
         sys.exit("--lat-edges must lie between -90 and 90")
     per_image: dict[str, dict] = {}
+    skipped_unlabelled: list[str] = []
     unlabelled = {1: 0, 0: 0}
     for f in sorted(CACHE.glob("*/candidates.npz")):
         obs = f.parent.name
@@ -827,6 +829,9 @@ def cmd_count(args: argparse.Namespace) -> None:
         if not len(z["row"]) or not f.with_name("p.npy").exists():
             continue
         p = np.load(f.with_name("p.npy"))
+        if not any(k.startswith(f"CTX-{obs}:") for k in human):
+            skipped_unlabelled.append(obs)  # nobody has looked at it: no count to make
+            continue
         marked = []
         for i in one_per_crater(obs, z, p, human, args.d_min):
             key, reg = f"CTX-{obs}:{i}", int(z["region"][i])
@@ -889,9 +894,19 @@ def cmd_count(args: argparse.Namespace) -> None:
                     "brain_coral": round(s_["area"][1], 2),
                     "around": round(s_["area"][0], 2),
                 },
+                "marked": {
+                    name: {
+                        f"{lo:.0f}-{hi:.0f} m": sum(
+                            1 for c in s_["marked"] if c[3] == reg and lo <= c[2] < hi
+                        )
+                        for lo, hi in BAND_RANGES
+                    }
+                    for reg, name in ((1, "brain_coral"), (0, "around"))
+                },
             }
             for s_ in sites
         ],
+        "images_not_labelled": skipped_unlabelled,
         "graded": int(sum(bool(g) for reg in found.values() for _, g in reg)),
         "completeness": {
             "random_candidates_labelled": n,
@@ -1009,10 +1024,21 @@ def cmd_chips(args: argparse.Namespace) -> None:
         for it in json.loads(Path(path).read_text())["items"]:
             done.setdefault(it["id"], -9)
     rng = np.random.default_rng(args.seed)
+    wanted: dict[str, list[int]] = {}
+    if args.ids:
+        # A re-check set: these candidates again, under new ids (suffix), in random order, so a
+        # labeller sees them without their earlier labels.
+        for k in json.loads(args.ids.read_text()):
+            o, i = k.removeprefix("CTX-").split(":")
+            wanted.setdefault(o, []).append(int(i))
     mosaics: dict[str, TiledTiff] = {}
     chips, items = [], []
     for f in sorted(CACHE.glob("*/candidates.npz")):
         obs = f.parent.name
+        if args.ids and obs not in wanted:
+            continue
+        if args.mosaic and shifts.get(obs, {}).get("mosaic") != args.mosaic:
+            continue
         z = dict(np.load(f))
         if not (f.with_name("p.npy")).exists() or not len(z["row"]):
             continue
@@ -1025,7 +1051,9 @@ def cmd_chips(args: argparse.Namespace) -> None:
             keep = keep[z["diameter_m"][keep] <= args.d_max]
         keep = np.array([i for i in keep if f"CTX-{obs}:{i}" not in done], dtype=int)
         order = keep[np.argsort(-p[keep])]
-        if args.grade:
+        if args.ids:
+            pick = np.array(wanted[obs], dtype=int)
+        elif args.grade:
             pick = marked  # the craters people marked, to grade (fresh, moderate, heavy)
         elif args.random is not None:
             # A random share of every unlabelled candidate: how many craters the ranking misses.
@@ -1078,7 +1106,7 @@ def cmd_chips(args: argparse.Namespace) -> None:
             chips.append((np.hstack(panels) * 255).astype(np.uint8))
             items.append(
                 {
-                    "id": f"CTX-{obs}:{int(i)}",
+                    "id": f"CTX-{obs}:{int(i)}{args.id_suffix}",
                     "row": round(float(z["row"][i]), 1),
                     "col": round(float(z["col"][i]), 1),
                     "diameter_m": round(d, 1),
@@ -1093,7 +1121,7 @@ def cmd_chips(args: argparse.Namespace) -> None:
         sys.exit("no chips")
     order = (
         rng.permutation(len(items))
-        if args.random is not None
+        if args.random is not None or args.ids
         else np.argsort([-it["score"] for it in items])
     )
     chips = [chips[i] for i in order]
@@ -1125,8 +1153,9 @@ def cmd_chips(args: argparse.Namespace) -> None:
         "crop_over_diameter": 3.2,
         "columns": SPRITE_COLS,
         "items": items,
-        "order": "random" if args.random is not None else "most likely craters first",
-        "set": (
+        "order": "random" if args.random is not None or args.ids else "most likely craters first",
+        "set": args.set_text
+        or (
             f"CTX craters you marked, to grade (1 fresh, 2 moderate, 3 heavy), ≥ {args.d_min:.0f} m"
             if args.grade
             else f"CTX random {args.random:.1%} of unlabelled candidates ≥ {args.d_min:.0f} m,"
@@ -1210,6 +1239,10 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("--d-max", type=float, help="largest diameter (m)")
     ch.add_argument("--exclude", type=Path, nargs="*", help="label sets whose items are skipped")
     ch.add_argument("--stem", help="file name of the set (default from the mode)")
+    ch.add_argument("--set-text", help="description of the set shown on the Label tab")
+    ch.add_argument("--mosaic", choices=sorted(MOSAIC_EXTENTS), help="only images of this mosaic")
+    ch.add_argument("--ids", type=Path, help="JSON list of candidate ids to show again (re-check)")
+    ch.add_argument("--id-suffix", default="", help="appended to every id (a re-check's new ids)")
     ch.add_argument("--out", type=Path, default=Path("web/labelsets/hirise"))
     ch.set_defaults(func=cmd_chips)
     args = ap.parse_args(argv)

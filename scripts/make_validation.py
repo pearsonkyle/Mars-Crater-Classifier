@@ -475,6 +475,20 @@ def ctx_counts_section() -> list[str]:
                     f" {n_[name]['area_km2']}, {b['age_ma']:.3g} ({b['age_16_84_ma'][0]:.3g}–"
                     f"{b['age_16_84_ma'][1]:.3g}) | {pv} |"
                 )
+        out += [
+            "",
+            "![](figures/small_craters_latitude.png)",
+            "",
+            "Per site (figure; `docs/figures/small_craters_latitude.csv`), the 50–105 m craters drop"
+            " between 39.8° N and 40.6° N, inside Deuteronilus and in the same labelling round, and stay"
+            " low through Protonilus. The climate model's freeze-thaw history (copied from"
+            " Mars-Liquid-Water-Climatology, `data/reference/freeze_thaw_history.csv`; Laskar et al."
+            " 2004 obliquity, 1° grid) steps from about 0.1 % to 3 % of the last 5 Myr near 40° N. A"
+            " candidate link, not a result: the northern sites were labelled in a later round, which a"
+            " blind re-check (label set `CTX_recheck`, plan in"
+            " `data/reference/ctx_labels/recheck_r1_plan.json`) tests; images nobody has labelled"
+            f" ({', '.join(r.get('images_not_labelled', [])) or 'none'}) are left out of every count.",
+        ]
     return out
 
 
