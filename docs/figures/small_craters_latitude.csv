@@ -1,13 +1,49 @@
-lat_deg,place,area_km2,n_50_105m,per_km2,per_km2_16,per_km2_84
-38.65,Deuteronilus,8.99,3,0.3337,0.1527,0.6567
-38.91,Deuteronilus,19.91,12,0.6027,0.4319,0.8306
-39.5,Deuteronilus,27.15,6,0.221,0.1337,0.3523
-39.77,Deuteronilus,55.46,29,0.5229,0.4268,0.6385
-40.56,Deuteronilus,37.68,2,0.0531,0.0189,0.1227
-41.45,Protonilus,25.21,1,0.0397,0.0069,0.1304
-41.79,Protonilus,28.22,2,0.0709,0.0252,0.1639
-41.95,Protonilus,31.4,2,0.0637,0.0227,0.1473
-42.17,Protonilus,13.81,1,0.0724,0.0126,0.2381
-42.41,Protonilus,61.83,7,0.1132,0.0716,0.1739
-42.48,Protonilus,31.62,1,0.0316,0.0055,0.104
-42.74,Protonilus,13.69,1,0.073,0.0127,0.2402
+d_range,lat_deg,place,round,area_km2,n,per_km2,per_km2_16,per_km2_84
+50-70 m,38.65,Deuteronilus1_2,kyle_round1,8.99,1,0.1112,0.0194,0.3658
+50-70 m,38.91,Deuteronilus1_2,kyle_round1,19.91,11,0.5525,0.3892,0.7732
+50-70 m,39.5,Deuteronilus1_2,kyle_round1,27.15,2,0.0737,0.0262,0.1703
+50-70 m,39.77,Deuteronilus1_2,kyle_round1,55.46,23,0.4147,0.3293,0.5199
+50-70 m,40.56,Deuteronilus1_2,kyle_round1,37.68,1,0.0265,0.0046,0.0873
+50-70 m,41.45,Protonilus,kyle_round2,25.21,0,0.0,0.0,0.0727
+50-70 m,41.79,Protonilus,kyle_round2,28.22,1,0.0354,0.0062,0.1165
+50-70 m,41.95,Protonilus,kyle_round2,31.4,1,0.0318,0.0056,0.1047
+50-70 m,42.17,Protonilus,kyle_round2,13.81,0,0.0,0.0,0.1327
+50-70 m,42.41,Protonilus,kyle_round2,61.83,5,0.0809,0.0461,0.1353
+50-70 m,42.48,Protonilus,kyle_round2,31.62,0,0.0,0.0,0.058
+50-70 m,42.74,Protonilus,kyle_round2,13.69,1,0.073,0.0127,0.2402
+70-105 m,38.65,Deuteronilus1_2,kyle_round1,8.99,2,0.2225,0.0792,0.5145
+70-105 m,38.91,Deuteronilus1_2,kyle_round1,19.91,1,0.0502,0.0088,0.1652
+70-105 m,39.5,Deuteronilus1_2,kyle_round1,27.15,4,0.1473,0.0771,0.2632
+70-105 m,39.77,Deuteronilus1_2,kyle_round1,55.46,6,0.1082,0.0654,0.1725
+70-105 m,40.56,Deuteronilus1_2,kyle_round1,37.68,1,0.0265,0.0046,0.0873
+70-105 m,41.45,Protonilus,kyle_round2,25.21,1,0.0397,0.0069,0.1304
+70-105 m,41.79,Protonilus,kyle_round2,28.22,1,0.0354,0.0062,0.1165
+70-105 m,41.95,Protonilus,kyle_round2,31.4,1,0.0318,0.0056,0.1047
+70-105 m,42.17,Protonilus,kyle_round2,13.81,1,0.0724,0.0126,0.2381
+70-105 m,42.41,Protonilus,kyle_round2,61.83,2,0.0323,0.0115,0.0748
+70-105 m,42.48,Protonilus,kyle_round2,31.62,1,0.0316,0.0055,0.104
+70-105 m,42.74,Protonilus,kyle_round2,13.69,0,0.0,0.0,0.1339
+105-150 m,38.65,Deuteronilus1_2,kyle_round1,8.99,1,0.1112,0.0194,0.3658
+105-150 m,38.91,Deuteronilus1_2,kyle_round1,19.91,2,0.1005,0.0358,0.2323
+105-150 m,39.5,Deuteronilus1_2,kyle_round1,27.15,0,0.0,0.0,0.0675
+105-150 m,39.77,Deuteronilus1_2,kyle_round1,55.46,1,0.018,0.0031,0.0593
+105-150 m,40.56,Deuteronilus1_2,kyle_round1,37.68,0,0.0,0.0,0.0486
+105-150 m,41.45,Protonilus,kyle_round2,25.21,1,0.0397,0.0069,0.1304
+105-150 m,41.79,Protonilus,kyle_round2,28.22,1,0.0354,0.0062,0.1165
+105-150 m,41.95,Protonilus,kyle_round2,31.4,0,0.0,0.0,0.0584
+105-150 m,42.17,Protonilus,kyle_round2,13.81,1,0.0724,0.0126,0.2381
+105-150 m,42.41,Protonilus,kyle_round2,61.83,6,0.097,0.0587,0.1547
+105-150 m,42.48,Protonilus,kyle_round2,31.62,0,0.0,0.0,0.058
+105-150 m,42.74,Protonilus,kyle_round2,13.69,2,0.1461,0.052,0.3378
+150-300 m,38.65,Deuteronilus1_2,kyle_round1,8.99,0,0.0,0.0,0.2038
+150-300 m,38.91,Deuteronilus1_2,kyle_round1,19.91,1,0.0502,0.0088,0.1652
+150-300 m,39.5,Deuteronilus1_2,kyle_round1,27.15,0,0.0,0.0,0.0675
+150-300 m,39.77,Deuteronilus1_2,kyle_round1,55.46,1,0.018,0.0031,0.0593
+150-300 m,40.56,Deuteronilus1_2,kyle_round1,37.68,0,0.0,0.0,0.0486
+150-300 m,41.45,Protonilus,kyle_round2,25.21,0,0.0,0.0,0.0727
+150-300 m,41.79,Protonilus,kyle_round2,28.22,2,0.0709,0.0252,0.1639
+150-300 m,41.95,Protonilus,kyle_round2,31.4,0,0.0,0.0,0.0584
+150-300 m,42.17,Protonilus,kyle_round2,13.81,0,0.0,0.0,0.1327
+150-300 m,42.41,Protonilus,kyle_round2,61.83,6,0.097,0.0587,0.1547
+150-300 m,42.48,Protonilus,kyle_round2,31.62,0,0.0,0.0,0.058
+150-300 m,42.74,Protonilus,kyle_round2,13.69,1,0.073,0.0127,0.2402

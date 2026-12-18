@@ -1,0 +1,209 @@
+{
+ "scheme": "people's CTX labels only, each image left out; HistGradientBoosting",
+ "labelled": 1315,
+ "craters": 107,
+ "images": 15,
+ "patch_px": 16,
+ "models": {
+  "template_features": {
+   "auc": 0.883,
+   "craters_in_top_50": 0.76,
+   "craters_in_top_100": 0.55,
+   "precision_at_recall_0.5": 0.552,
+   "precision_at_recall_0.8": 0.263,
+   "precision_at_recall_0.9": 0.168
+  },
+  "patch_plain_w1.5": {
+   "auc": 0.82,
+   "craters_in_top_50": 0.54,
+   "craters_in_top_100": 0.35,
+   "precision_at_recall_0.5": 0.224,
+   "precision_at_recall_0.8": 0.173,
+   "precision_at_recall_0.9": 0.162
+  },
+  "features+patch_plain_w1.5": {
+   "auc": 0.92,
+   "craters_in_top_50": 0.86,
+   "craters_in_top_100": 0.62,
+   "precision_at_recall_0.5": 0.637,
+   "precision_at_recall_0.8": 0.398,
+   "precision_at_recall_0.9": 0.225
+  },
+  "patch_std_w1.5": {
+   "auc": 0.829,
+   "craters_in_top_50": 0.58,
+   "craters_in_top_100": 0.39,
+   "precision_at_recall_0.5": 0.343,
+   "precision_at_recall_0.8": 0.183,
+   "precision_at_recall_0.9": 0.137
+  },
+  "features+patch_std_w1.5": {
+   "auc": 0.891,
+   "craters_in_top_50": 0.74,
+   "craters_in_top_100": 0.55,
+   "precision_at_recall_0.5": 0.546,
+   "precision_at_recall_0.8": 0.274,
+   "precision_at_recall_0.9": 0.182
+  },
+  "patch_std_sun_w1.5": {
+   "auc": 0.58,
+   "craters_in_top_50": 0.26,
+   "craters_in_top_100": 0.21,
+   "precision_at_recall_0.5": 0.103,
+   "precision_at_recall_0.8": 0.083,
+   "precision_at_recall_0.9": 0.086
+  },
+  "features+patch_std_sun_w1.5": {
+   "auc": 0.865,
+   "craters_in_top_50": 0.7,
+   "craters_in_top_100": 0.5,
+   "precision_at_recall_0.5": 0.457,
+   "precision_at_recall_0.8": 0.233,
+   "precision_at_recall_0.9": 0.15
+  },
+  "patch_plain_w2": {
+   "auc": 0.829,
+   "craters_in_top_50": 0.44,
+   "craters_in_top_100": 0.37,
+   "precision_at_recall_0.5": 0.296,
+   "precision_at_recall_0.8": 0.18,
+   "precision_at_recall_0.9": 0.166
+  },
+  "features+patch_plain_w2": {
+   "auc": 0.914,
+   "craters_in_top_50": 0.8,
+   "craters_in_top_100": 0.61,
+   "precision_at_recall_0.5": 0.686,
+   "precision_at_recall_0.8": 0.322,
+   "precision_at_recall_0.9": 0.217
+  },
+  "patch_std_w2": {
+   "auc": 0.86,
+   "craters_in_top_50": 0.72,
+   "craters_in_top_100": 0.51,
+   "precision_at_recall_0.5": 0.402,
+   "precision_at_recall_0.8": 0.183,
+   "precision_at_recall_0.9": 0.164
+  },
+  "features+patch_std_w2": {
+   "auc": 0.895,
+   "craters_in_top_50": 0.74,
+   "craters_in_top_100": 0.52,
+   "precision_at_recall_0.5": 0.525,
+   "precision_at_recall_0.8": 0.318,
+   "precision_at_recall_0.9": 0.188
+  },
+  "patch_std_sun_w2": {
+   "auc": 0.652,
+   "craters_in_top_50": 0.32,
+   "craters_in_top_100": 0.3,
+   "precision_at_recall_0.5": 0.156,
+   "precision_at_recall_0.8": 0.094,
+   "precision_at_recall_0.9": 0.088
+  },
+  "features+patch_std_sun_w2": {
+   "auc": 0.851,
+   "craters_in_top_50": 0.66,
+   "craters_in_top_100": 0.48,
+   "precision_at_recall_0.5": 0.402,
+   "precision_at_recall_0.8": 0.243,
+   "precision_at_recall_0.9": 0.15
+  },
+  "patch_plain_w3": {
+   "auc": 0.863,
+   "craters_in_top_50": 0.6,
+   "craters_in_top_100": 0.47,
+   "precision_at_recall_0.5": 0.385,
+   "precision_at_recall_0.8": 0.212,
+   "precision_at_recall_0.9": 0.17
+  },
+  "features+patch_plain_w3": {
+   "auc": 0.899,
+   "craters_in_top_50": 0.84,
+   "craters_in_top_100": 0.61,
+   "precision_at_recall_0.5": 0.695,
+   "precision_at_recall_0.8": 0.259,
+   "precision_at_recall_0.9": 0.197
+  },
+  "patch_std_w3": {
+   "auc": 0.897,
+   "craters_in_top_50": 0.72,
+   "craters_in_top_100": 0.57,
+   "precision_at_recall_0.5": 0.601,
+   "precision_at_recall_0.8": 0.302,
+   "precision_at_recall_0.9": 0.19
+  },
+  "features+patch_std_w3": {
+   "auc": 0.927,
+   "craters_in_top_50": 0.8,
+   "craters_in_top_100": 0.61,
+   "precision_at_recall_0.5": 0.686,
+   "precision_at_recall_0.8": 0.426,
+   "precision_at_recall_0.9": 0.243
+  },
+  "patch_std_sun_w3": {
+   "auc": 0.68,
+   "craters_in_top_50": 0.4,
+   "craters_in_top_100": 0.35,
+   "precision_at_recall_0.5": 0.197,
+   "precision_at_recall_0.8": 0.091,
+   "precision_at_recall_0.9": 0.081
+  },
+  "features+patch_std_sun_w3": {
+   "auc": 0.851,
+   "craters_in_top_50": 0.62,
+   "craters_in_top_100": 0.46,
+   "precision_at_recall_0.5": 0.343,
+   "precision_at_recall_0.8": 0.213,
+   "precision_at_recall_0.9": 0.159
+  },
+  "patch_plain_w4": {
+   "auc": 0.852,
+   "craters_in_top_50": 0.5,
+   "craters_in_top_100": 0.47,
+   "precision_at_recall_0.5": 0.399,
+   "precision_at_recall_0.8": 0.225,
+   "precision_at_recall_0.9": 0.155
+  },
+  "features+patch_plain_w4": {
+   "auc": 0.926,
+   "craters_in_top_50": 0.88,
+   "craters_in_top_100": 0.64,
+   "precision_at_recall_0.5": 0.823,
+   "precision_at_recall_0.8": 0.334,
+   "precision_at_recall_0.9": 0.248
+  },
+  "patch_std_w4": {
+   "auc": 0.919,
+   "craters_in_top_50": 0.76,
+   "craters_in_top_100": 0.64,
+   "precision_at_recall_0.5": 0.669,
+   "precision_at_recall_0.8": 0.396,
+   "precision_at_recall_0.9": 0.252
+  },
+  "features+patch_std_w4": {
+   "auc": 0.923,
+   "craters_in_top_50": 0.82,
+   "craters_in_top_100": 0.63,
+   "precision_at_recall_0.5": 0.629,
+   "precision_at_recall_0.8": 0.455,
+   "precision_at_recall_0.9": 0.215
+  },
+  "patch_std_sun_w4": {
+   "auc": 0.724,
+   "craters_in_top_50": 0.44,
+   "craters_in_top_100": 0.37,
+   "precision_at_recall_0.5": 0.243,
+   "precision_at_recall_0.8": 0.109,
+   "precision_at_recall_0.9": 0.099
+  },
+  "features+patch_std_sun_w4": {
+   "auc": 0.83,
+   "craters_in_top_50": 0.52,
+   "craters_in_top_100": 0.42,
+   "precision_at_recall_0.5": 0.339,
+   "precision_at_recall_0.8": 0.198,
+   "precision_at_recall_0.9": 0.136
+  }
+ }
+}

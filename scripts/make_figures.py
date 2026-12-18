@@ -480,10 +480,11 @@ def model_comparison() -> None:
 
 
 def small_craters_latitude() -> None:
-    """Density of the 50-105 m craters people marked on CTX, per site (brain coral and the ground
-    around it together), against latitude, beside the freeze-thaw history of the climate model
-    (share of the last 5 Myr with ground ice and a surface above 250 K, Laskar et al. 2004
-    obliquity; data/reference/freeze_thaw_history.csv)."""
+    """Density of the craters people marked on CTX per site (brain coral and the ground around it
+    together) against latitude, one panel per diameter range, beside the freeze-thaw history of
+    the climate model (share of the last 5 Myr with ground ice and a surface above 250 K, Laskar
+    et al. 2004 obliquity; data/reference/freeze_thaw_history.csv). Colour: place; marker: the
+    labelling round. CTX at 5 m per pixel: craters under 50 m (10 pixels) are not counted."""
     from scipy.stats import chi2
 
     f = VAL / "ctx_coral_counts.json"
@@ -496,55 +497,78 @@ def small_craters_latitude() -> None:
         hist = list(csv.DictReader(line for line in fh if not line.startswith("#")))
     lat_h = np.array([float(h["lat"]) for h in hist])
     both = np.array([float(h["frac_both_5myr"]) for h in hist])
-    fig, ax = plt.subplots(figsize=(10, 6))
+    bins = ["50-70 m", "70-105 m", "105-150 m", "150-300 m"]
+    colours = {"Deuteronilus1_2": "#1f77b4", "Protonilus": "#d62728", "Erebus_Montes": "#2ca02c"}
+    markers = {"kyle_round1": "o", "kyle_round2": "s"}
+    fig, axes = plt.subplots(2, 2, figsize=(14, 9), sharex=True)
     rows = []
-    for s_ in sorted(r["sites"], key=lambda x: x["lat_deg"]):
-        a = s_["area_km2"]["brain_coral"] + s_["area_km2"]["around"]
-        n = s_["marked"]["brain_coral"]["50-105 m"] + s_["marked"]["around"]["50-105 m"]
-        lo = chi2.ppf(0.16, 2 * n) / 2 if n else 0.0  # Poisson 68 % interval (Garwood)
-        hi = chi2.ppf(0.84, 2 * n + 2) / 2
-        place = "Protonilus" if s_["lat_deg"] >= 41 else "Deuteronilus"
-        ax.errorbar(
-            s_["lat_deg"],
-            n / a,
-            yerr=[[n / a - lo / a], [hi / a - n / a]],
-            fmt="o",
-            color="#1f77b4" if place == "Deuteronilus" else "#d62728",
-            ms=4 + a / 6,
-            capsize=3,
-        )
-        rows.append(
-            [
+    for ax, key in zip(axes.ravel(), bins, strict=True):
+        for s_ in sorted(r["sites"], key=lambda x: x["lat_deg"]):
+            a = s_["area_km2"]["brain_coral"] + s_["area_km2"]["around"]
+            n = s_["marked"]["brain_coral"][key] + s_["marked"]["around"][key]
+            lo = chi2.ppf(0.16, 2 * n) / 2 if n else 0.0  # Poisson 68 % interval (Garwood)
+            hi = chi2.ppf(0.84, 2 * n + 2) / 2
+            ax.errorbar(
                 s_["lat_deg"],
-                place,
-                round(a, 2),
-                n,
-                round(n / a, 4),
-                round(lo / a, 4),
-                round(hi / a, 4),
-            ]
+                n / a,
+                yerr=[[n / a - lo / a], [hi / a - n / a]],
+                fmt=markers.get(s_["labelling_round"], "^"),
+                color=colours.get(s_["place"], "0.3"),
+                ms=4 + a / 8,
+                capsize=3,
+            )
+            rows.append(
+                [
+                    key,
+                    s_["lat_deg"],
+                    s_["place"],
+                    s_["labelling_round"],
+                    round(a, 2),
+                    n,
+                    round(n / a, 4),
+                    round(lo / a, 4),
+                    round(hi / a, 4),
+                ]
+            )
+        ax.set(title=f"{key[:-2]} m craters", ylabel="Craters marked per km²", xlim=(38, 43.2))
+        tw = ax.twinx()
+        k = (lat_h >= 38) & (lat_h <= 43.2)
+        tw.step(lat_h[k], 100 * both[k], where="mid", color="0.5", ls="--")
+        tw.set_ylabel("Freeze-thaw, last 5 Myr (%)", color="0.4")
+    for ax in axes[1]:
+        ax.set_xlabel("Latitude (°N)")
+    handles = [
+        plt.Line2D([], [], marker="o", ls="", color=c, label=n.replace("1_2", ""))
+        for n, c in colours.items()
+        if any(s_["place"] == n for s_ in r["sites"])
+    ]
+    handles += [
+        plt.Line2D(
+            [], [], marker=m, ls="", color="0.3", label=f"labelled in {k.replace('kyle_', '')}"
         )
-    ax.set(
-        xlabel="Latitude (°N)",
-        ylabel="50–105 m craters marked per km²",
-        title="Small craters per site against the freeze-thaw history",
-        xlim=(38, 43.2),
+        for k, m in markers.items()
+    ]
+    handles.append(plt.Line2D([], [], color="0.5", ls="--", label="freeze-thaw (climate model)"))
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=9.5, frameon=False)
+    fig.suptitle(
+        "Craters marked on CTX per site against latitude (CTX 5 m/px: under 50 m not counted)",
+        fontweight="bold",
     )
-    ax.plot([], [], "o", color="#1f77b4", label="Deuteronilus sites (labelled in round 1)")
-    ax.plot([], [], "o", color="#d62728", label="Protonilus sites (labelled in round 2)")
-    tw = ax.twinx()
-    k = (lat_h >= 38) & (lat_h <= 43.2)
-    tw.step(
-        lat_h[k], 100 * both[k], where="mid", color="0.4", ls="--", label="freeze-thaw, last 5 Myr"
-    )
-    tw.set_ylabel("Time with ice and T > 250 K, last 5 Myr (%)")
-    h1, l1 = ax.get_legend_handles_labels()
-    h2, l2 = tw.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, loc="center right", fontsize=9.5)
+    fig.tight_layout(rect=(0, 0.05, 1, 0.96))
     save(
         fig,
         "small_craters_latitude",
-        ["lat_deg", "place", "area_km2", "n_50_105m", "per_km2", "per_km2_16", "per_km2_84"],
+        [
+            "d_range",
+            "lat_deg",
+            "place",
+            "round",
+            "area_km2",
+            "n",
+            "per_km2",
+            "per_km2_16",
+            "per_km2_84",
+        ],
         rows,
     )
 

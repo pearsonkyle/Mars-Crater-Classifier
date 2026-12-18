@@ -249,6 +249,50 @@ A CTX-trained model ranks HiRISE candidates better than chance but worse than on
 
 Topography (figure `docs/figures/model_comparison.png`): on HiRISE the stereo DTM lifts the ROC area from 0.78 to 0.82 and the top 50 from 26 % to 44 % craters (`hirise_labels.py rank`). On CTX, MESA's 18 m DEM adds nothing: alone it ranks at chance and with the two looks the area falls slightly (section 6c's JSON, `mesa_alone`, `both_looks_and_mesa`). Labelled craters ≥ 150 m find their deepest point in MESA 20–90 m (one 200 m) from their CTX position with bowls only 1–2 % of D deep there, so the DEM is registered but too smooth for these craters.
 
+### 6f. What the images can show: size limits and observational bias
+
+| Image | Pixel | Smallest crater counted | Why |
+|---|---|---|---|
+| CTX mosaics (USGS 2016) | 5 m | 50 m | the detector needs about 10 pixels across a crater |
+| HiRISE browse | 3.5–4.5 m | 50 m | the same 10–14 pixels; label sets `BR_<lat>N` |
+| HiRISE RED | 0.25–0.5 m | 20 m in the DTM scenes | the HiRISE model is the weakest (section 6b) |
+
+On the CTX benchmark (Francis et al. 2020, six annotators, held out by tile) the human count over the classifier's expected count does not fall near the limit (8–11 px: 1.6, 11–16 px: 2.7, 16–23 px: 2.1, 23–32 px: 2.0; pixels across), so the classifier loses no more small craters than large ones there. That benchmark is one mosaic under one sun. Whether a 10–14 pixel crater is seen, by the detector or by a person, also depends on the sun's incidence, the image's contrast and haze, which differ between images and so between places. A difference seen only at 50–70 m, like the north–south one in 6d, is in the size range most exposed to this; 70 m and larger craters show none. Craters under 50 m, the ones that would date the last few Myr, are not counted from CTX at all. Rocks are a separate limit: HiRISE resolves boulders of about 1 m (4 pixels at 0.25 m), so rock counts say nothing about smaller clasts.
+
+### 6g. The rock classifier's patch preprocessing in the crater classifier
+
+`scripts/preprocess_check.py`: 1315 CTX candidates people labelled (107 craters, 15 images), each image left out, people's labels only. A patch is a square of w crater diameters resampled to 16 × 16: plain (min–max), standardized as the rock classifier does ((x − mean) / (1 + std), Mars-Rock-Detector trainer.py), or standardized and turned so the sun comes from one side.
+
+| Inputs | ROC area | Craters in top 50 | Precision at recall 0.5 | at 0.8 |
+|---|---|---|---|---|
+| features+patch_std_w3 | 0.927 | 80% | 0.69 | 0.43 |
+| features+patch_plain_w4 | 0.926 | 88% | 0.82 | 0.33 |
+| features+patch_std_w4 | 0.923 | 82% | 0.63 | 0.46 |
+| features+patch_plain_w1.5 | 0.920 | 86% | 0.64 | 0.40 |
+| patch_std_w4 | 0.919 | 76% | 0.67 | 0.40 |
+| features+patch_plain_w2 | 0.914 | 80% | 0.69 | 0.32 |
+| features+patch_plain_w3 | 0.899 | 84% | 0.69 | 0.26 |
+| patch_std_w3 | 0.897 | 72% | 0.60 | 0.30 |
+| features+patch_std_w2 | 0.895 | 74% | 0.53 | 0.32 |
+| features+patch_std_w1.5 | 0.891 | 74% | 0.55 | 0.27 |
+| template_features | 0.883 | 76% | 0.55 | 0.26 |
+| features+patch_std_sun_w1.5 | 0.865 | 70% | 0.46 | 0.23 |
+| patch_plain_w3 | 0.863 | 60% | 0.39 | 0.21 |
+| patch_std_w2 | 0.860 | 72% | 0.40 | 0.18 |
+| patch_plain_w4 | 0.852 | 50% | 0.40 | 0.23 |
+| features+patch_std_sun_w2 | 0.851 | 66% | 0.40 | 0.24 |
+| features+patch_std_sun_w3 | 0.851 | 62% | 0.34 | 0.21 |
+| features+patch_std_sun_w4 | 0.830 | 52% | 0.34 | 0.20 |
+| patch_std_w1.5 | 0.829 | 58% | 0.34 | 0.18 |
+| patch_plain_w2 | 0.829 | 44% | 0.30 | 0.18 |
+| patch_plain_w1.5 | 0.820 | 54% | 0.22 | 0.17 |
+| patch_std_sun_w4 | 0.724 | 44% | 0.24 | 0.11 |
+| patch_std_sun_w3 | 0.680 | 40% | 0.20 | 0.09 |
+| patch_std_sun_w2 | 0.652 | 32% | 0.16 | 0.09 |
+| patch_std_sun_w1.5 | 0.580 | 26% | 0.10 | 0.08 |
+
+Standardized patches of 3–4 diameters, added to the template features, lift the ROC area and the precision at high recall; the patch at 4 diameters alone beats the template features. Turning patches to the sun made every model worse: the CTX mosaic's sun azimuth is estimated per image (`estimate_sun_azimuth`), and a wrong one scrambles the patches, so this variant is not evidence against aligning to a known sun. Not yet in the ranking or the browser.
+
 ## 7. Degradation (image-based d/D) on synthetic craters
 
 | Case | n | Median |image d/D ÷ true − 1| | Pearson r |

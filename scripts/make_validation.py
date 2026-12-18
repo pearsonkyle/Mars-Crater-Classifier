@@ -492,6 +492,71 @@ def ctx_counts_section() -> list[str]:
     return out
 
 
+def preprocess_section() -> list[str]:
+    f = DOCS / "validation/preprocess_check.json"
+    if not f.exists():
+        return ["Not run yet (`scripts/preprocess_check.py`)."]
+    r = json.loads(f.read_text())
+    out = [
+        f"`scripts/preprocess_check.py`: {r['labelled']} CTX candidates people labelled"
+        f" ({r['craters']} craters, {r['images']} images), each image left out, people's labels"
+        " only. A patch is a square of w crater diameters resampled to"
+        f" {r['patch_px']} × {r['patch_px']}: plain (min–max), standardized as the rock classifier"
+        " does ((x − mean) / (1 + std), Mars-Rock-Detector trainer.py), or standardized and turned"
+        " so the sun comes from one side.",
+        "",
+        "| Inputs | ROC area | Craters in top 50 | Precision at recall 0.5 | at 0.8 |",
+        "|---|---|---|---|---|",
+    ]
+    for k, v in sorted(r["models"].items(), key=lambda kv: -kv[1]["auc"]):
+        out.append(
+            f"| {k} | {v['auc']:.3f} | {v['craters_in_top_50']:.0%} |"
+            f" {v['precision_at_recall_0.5']:.2f} | {v['precision_at_recall_0.8']:.2f} |"
+        )
+    out += [
+        "",
+        "Standardized patches of 3–4 diameters, added to the template features, lift the ROC area"
+        " and the precision at high recall; the patch at 4 diameters alone beats the template"
+        " features. Turning patches to the sun made every model worse: the CTX mosaic's sun"
+        " azimuth is estimated per image (`estimate_sun_azimuth`), and a wrong one scrambles the"
+        " patches, so this variant is not evidence against aligning to a known sun. Not yet in"
+        " the ranking or the browser.",
+    ]
+    return out
+
+
+def limits_section() -> list[str]:
+    """Size limits of each image source and the biases they bring to the counts."""
+    model = json.loads((ROOT / "web/models/ctx_stage2.json").read_text())
+    c = model.get("completeness", {})
+    pairs = ", ".join(
+        f"{a:.0f}–{b:.0f} px: {r:.1f}"
+        for a, b, r in zip(
+            c.get("edges_px", [])[:-1], c.get("edges_px", [])[1:], c.get("ratio", []), strict=True
+        )
+        if b <= 32
+    )
+    return [
+        "| Image | Pixel | Smallest crater counted | Why |",
+        "|---|---|---|---|",
+        "| CTX mosaics (USGS 2016) | 5 m | 50 m | the detector needs about 10 pixels across a crater |",
+        "| HiRISE browse | 3.5–4.5 m | 50 m | the same 10–14 pixels; label sets `BR_<lat>N` |",
+        "| HiRISE RED | 0.25–0.5 m | 20 m in the DTM scenes | the HiRISE model is the weakest (section 6b) |",
+        "",
+        "On the CTX benchmark (Francis et al. 2020, six annotators, held out by tile) the human"
+        " count over the classifier's expected count does not fall near the limit"
+        f" ({pairs}; pixels across), so the classifier loses no more small craters than large"
+        " ones there. That benchmark is one mosaic under one sun. Whether a 10–14 pixel crater is"
+        " seen, by the detector or by a person, also depends on the sun's incidence, the image's"
+        " contrast and haze, which differ between images and so between places. A difference"
+        " seen only at 50–70 m, like the north–south one in 6d, is in the size range most exposed to"
+        " this; 70 m and larger craters show none. Craters under 50 m, the ones that would date"
+        " the last few Myr, are not counted from CTX at all. Rocks are a separate limit: HiRISE"
+        " resolves boulders of about 1 m (4 pixels at 0.25 m), so rock counts say nothing about"
+        " smaller clasts.",
+    ]
+
+
 def open_sets_section() -> list[str]:
     f = DOCS / "validation/open_sets_check.json"
     if not f.exists():
@@ -698,6 +763,14 @@ def main() -> int:
         "### 6e. Open datasets, topography and resolution",
         "",
         *open_sets_section(),
+        "",
+        "### 6f. What the images can show: size limits and observational bias",
+        "",
+        *limits_section(),
+        "",
+        "### 6g. The rock classifier's patch preprocessing in the crater classifier",
+        "",
+        *preprocess_section(),
         "",
         "## 7. Degradation (image-based d/D) on synthetic craters",
         "",

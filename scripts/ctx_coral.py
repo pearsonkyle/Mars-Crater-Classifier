@@ -749,6 +749,7 @@ def _age_entry(n: int, lo: float, hi: float, area_km2: float) -> dict:
 POPULATION = {"fresh": {"fresh"}, "fresh+partial": {"fresh", "moderate"}}
 MARS_RADIUS_M = 3396190.0
 BAND_RANGES = ((50.0, 105.0), (70.0, 130.0), (130.0, 240.0))
+SITE_BINS = ((50.0, 70.0), (70.0, 105.0), (105.0, 150.0), (150.0, 300.0), (50.0, 105.0))
 
 
 def group_sites(boxes: dict[str, tuple], min_overlap: float = 0.3) -> list[list[str]]:
@@ -776,6 +777,18 @@ def group_sites(boxes: dict[str, tuple], min_overlap: float = 0.3) -> list[list[
     for n in names:
         groups.setdefault(site[n], []).append(n)
     return list(groups.values())
+
+
+def label_rounds(paths: list[Path]) -> dict[str, str]:
+    """The file (labelling round) in which each candidate was first labelled."""
+    import csv
+
+    first: dict[str, str] = {}
+    for path in sorted(paths):
+        with Path(path).open() as fh:
+            for r in csv.DictReader(fh):
+                first.setdefault(r["id"], Path(path).stem)
+    return first
 
 
 def split_p(k: int, n: int, share: float) -> float:
@@ -820,6 +833,7 @@ def cmd_count(args: argparse.Namespace) -> None:
         sys.exit("--min-overlap must be in (0, 1]")
     if any(not -90 < e < 90 for e in args.lat_edges):
         sys.exit("--lat-edges must lie between -90 and 90")
+    rounds = label_rounds(args.labels)
     per_image: dict[str, dict] = {}
     skipped_unlabelled: list[str] = []
     unlabelled = {1: 0, 0: 0}
@@ -848,6 +862,11 @@ def cmd_count(args: argparse.Namespace) -> None:
             elif key not in human and reg >= 0:
                 unlabelled[reg] += 1
         per_image[obs] = {
+            "mosaic": json.loads((CACHE / "shifts.json").read_text())[obs]["mosaic"],
+            "round": min(
+                (rounds[k] for k in human if k.startswith(f"CTX-{obs}:") and k in rounds),
+                default=None,
+            ),
             "box": (z["lat"].min(), z["lat"].max(), z["lon"].min(), z["lon"].max()),
             "lat": float(np.median(z["lat"])),
             "area": {1: float(z["area_inside_km2"]), 0: float(z["area_outside_km2"])},
@@ -890,6 +909,8 @@ def cmd_count(args: argparse.Namespace) -> None:
             {
                 "images": s_["images"],
                 "lat_deg": round(s_["lat"], 2),
+                "place": per_image[s_["images"][0]]["mosaic"],
+                "labelling_round": per_image[s_["images"][0]]["round"],
                 "area_km2": {
                     "brain_coral": round(s_["area"][1], 2),
                     "around": round(s_["area"][0], 2),
@@ -899,7 +920,7 @@ def cmd_count(args: argparse.Namespace) -> None:
                         f"{lo:.0f}-{hi:.0f} m": sum(
                             1 for c in s_["marked"] if c[3] == reg and lo <= c[2] < hi
                         )
-                        for lo, hi in BAND_RANGES
+                        for lo, hi in SITE_BINS
                     }
                     for reg, name in ((1, "brain_coral"), (0, "around"))
                 },
