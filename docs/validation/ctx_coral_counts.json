@@ -1,9 +1,138 @@
 {
  "d_min_m": 50.0,
  "area_km2": {
+  "brain_coral": 101.7,
+  "around": 253.2
+ },
+ "area_km2_summed_over_images": {
   "brain_coral": 119.7,
   "around": 278.4
  },
+ "sites": [
+  {
+   "images": [
+    "ESP_019359_2200"
+   ],
+   "lat_deg": 39.77,
+   "area_km2": {
+    "brain_coral": 42.97,
+    "around": 12.49
+   }
+  },
+  {
+   "images": [
+    "ESP_020769_2225"
+   ],
+   "lat_deg": 41.95,
+   "area_km2": {
+    "brain_coral": 6.49,
+    "around": 24.91
+   }
+  },
+  {
+   "images": [
+    "ESP_025938_2230"
+   ],
+   "lat_deg": 42.41,
+   "area_km2": {
+    "brain_coral": 8.97,
+    "around": 52.86
+   }
+  },
+  {
+   "images": [
+    "ESP_029328_2200"
+   ],
+   "lat_deg": 39.5,
+   "area_km2": {
+    "brain_coral": 2.69,
+    "around": 24.46
+   }
+  },
+  {
+   "images": [
+    "ESP_037054_2225"
+   ],
+   "lat_deg": 42.74,
+   "area_km2": {
+    "brain_coral": 1.8,
+    "around": 11.89
+   }
+  },
+  {
+   "images": [
+    "ESP_045508_2190"
+   ],
+   "lat_deg": 38.65,
+   "area_km2": {
+    "brain_coral": 0.0,
+    "around": 8.99
+   }
+  },
+  {
+   "images": [
+    "ESP_045640_2210"
+   ],
+   "lat_deg": 40.56,
+   "area_km2": {
+    "brain_coral": 16.71,
+    "around": 20.97
+   }
+  },
+  {
+   "images": [
+    "ESP_046497_2195"
+   ],
+   "lat_deg": 38.91,
+   "area_km2": {
+    "brain_coral": 6.65,
+    "around": 13.26
+   }
+  },
+  {
+   "images": [
+    "ESP_046707_2220",
+    "ESP_051256_2220",
+    "ESP_056966_2220",
+    "ESP_060698_2220"
+   ],
+   "lat_deg": 41.45,
+   "area_km2": {
+    "brain_coral": 10.87,
+    "around": 14.34
+   }
+  },
+  {
+   "images": [
+    "ESP_049555_2225"
+   ],
+   "lat_deg": 42.17,
+   "area_km2": {
+    "brain_coral": 0.79,
+    "around": 13.02
+   }
+  },
+  {
+   "images": [
+    "ESP_054935_2220"
+   ],
+   "lat_deg": 41.79,
+   "area_km2": {
+    "brain_coral": 3.77,
+    "around": 24.45
+   }
+  },
+  {
+   "images": [
+    "ESP_058641_2230"
+   ],
+   "lat_deg": 42.48,
+   "area_km2": {
+    "brain_coral": 0.02,
+    "around": 31.6
+   }
+  }
+ ],
  "graded": 0,
  "completeness": {
   "random_candidates_labelled": 222,
@@ -38,38 +167,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 0.64,
+    "age_ma": 0.76,
     "age_16_84_ma": [
-     0.16,
-     1.71
+     0.19,
+     2.01
     ],
     "ungraded_in_range": 28,
     "marked": {
      "n": 28,
-     "density_km2": 0.2338,
-     "age_ma": 26.61,
+     "density_km2": 0.2752,
+     "age_ma": 31.32,
      "age_16_84_ma": [
-      21.95,
-      31.89
+      25.83,
+      37.53
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 0.28,
+    "age_ma": 0.3,
     "age_16_84_ma": [
-     0.07,
-     0.74
+     0.08,
+     0.81
     ],
     "ungraded_in_range": 39,
     "marked": {
      "n": 39,
-     "density_km2": 0.1401,
-     "age_ma": 15.84,
+     "density_km2": 0.154,
+     "age_ma": 17.41,
      "age_16_84_ma": [
-      13.46,
-      18.49
+      14.79,
+      20.32
      ]
     }
    }
@@ -91,38 +220,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 14.19,
+    "age_ma": 16.7,
     "age_16_84_ma": [
-     3.54,
-     37.69
+     4.16,
+     44.36
     ],
     "ungraded_in_range": 2,
     "marked": {
      "n": 2,
-     "density_km2": 0.0167,
-     "age_ma": 54.75,
+     "density_km2": 0.0197,
+     "age_ma": 64.44,
      "age_16_84_ma": [
-      27.99,
-      94.95
+      32.95,
+      111.76
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 6.1,
+    "age_ma": 6.71,
     "age_16_84_ma": [
-     1.52,
-     16.21
+     1.67,
+     17.82
     ],
     "ungraded_in_range": 9,
     "marked": {
      "n": 9,
-     "density_km2": 0.0323,
-     "age_ma": 85.15,
+     "density_km2": 0.0355,
+     "age_ma": 93.6,
      "age_16_84_ma": [
-      60.69,
-      115.46
+      66.72,
+      126.92
      ]
     }
    }
@@ -144,38 +273,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 8.13,
+    "age_ma": 9.57,
     "age_16_84_ma": [
-     2.03,
-     21.61
+     2.39,
+     25.43
     ],
     "ungraded_in_range": 2,
     "marked": {
      "n": 2,
-     "density_km2": 0.0167,
-     "age_ma": 31.38,
+     "density_km2": 0.0197,
+     "age_ma": 36.94,
      "age_16_84_ma": [
-      16.05,
-      54.43
+      18.89,
+      64.06
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 3.5,
+    "age_ma": 3.85,
     "age_16_84_ma": [
-     0.87,
-     9.29
+     0.96,
+     10.22
     ],
-    "ungraded_in_range": 10,
+    "ungraded_in_range": 9,
     "marked": {
-     "n": 10,
-     "density_km2": 0.0359,
-     "age_ma": 53.86,
+     "n": 9,
+     "density_km2": 0.0355,
+     "age_ma": 53.66,
      "age_16_84_ma": [
-      39.05,
-      72.03
+      38.24,
+      72.76
      ]
     }
    }
@@ -197,38 +326,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 11.63,
+    "age_ma": 13.69,
     "age_16_84_ma": [
-     2.9,
-     30.88
+     3.41,
+     36.35
     ],
     "ungraded_in_range": 2,
     "marked": {
      "n": 2,
-     "density_km2": 0.0167,
-     "age_ma": 44.86,
+     "density_km2": 0.0197,
+     "age_ma": 52.8,
      "age_16_84_ma": [
-      22.94,
-      77.8
+      27.0,
+      91.58
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 5.0,
+    "age_ma": 5.5,
     "age_16_84_ma": [
-     1.25,
-     13.29
+     1.37,
+     14.6
     ],
     "ungraded_in_range": 11,
     "marked": {
      "n": 11,
-     "density_km2": 0.0395,
-     "age_ma": 84.2,
+     "density_km2": 0.0434,
+     "age_ma": 92.56,
      "age_16_84_ma": [
-      61.95,
-      111.25
+      68.1,
+      122.29
      ]
     }
    }
@@ -249,39 +378,39 @@
    },
    "brain_coral": {
     "n": 4,
-    "density_km2": 0.0334,
-    "age_ma": 60.06,
+    "density_km2": 0.0393,
+    "age_ma": 70.69,
     "age_16_84_ma": [
-     36.52,
-     92.1
+     42.99,
+     108.4
     ],
     "ungraded_in_range": 4,
     "marked": {
      "n": 4,
-     "density_km2": 0.0334,
-     "age_ma": 60.06,
+     "density_km2": 0.0393,
+     "age_ma": 70.69,
      "age_16_84_ma": [
-      36.52,
-      92.1
+      42.99,
+      108.4
      ]
     }
    },
    "around": {
     "n": 17,
-    "density_km2": 0.0611,
-    "age_ma": 97.72,
+    "density_km2": 0.0671,
+    "age_ma": 107.42,
     "age_16_84_ma": [
-     76.31,
-     122.81
+     83.89,
+     135.0
     ],
     "ungraded_in_range": 17,
     "marked": {
      "n": 17,
-     "density_km2": 0.0611,
-     "age_ma": 97.72,
+     "density_km2": 0.0671,
+     "age_ma": 107.42,
      "age_16_84_ma": [
-      76.31,
-      122.81
+      83.89,
+      135.0
      ]
     }
    }
@@ -303,38 +432,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 0.59,
+    "age_ma": 0.7,
     "age_16_84_ma": [
-     0.15,
-     1.58
+     0.17,
+     1.86
     ],
     "ungraded_in_range": 31,
     "marked": {
      "n": 31,
-     "density_km2": 0.2589,
-     "age_ma": 27.14,
+     "density_km2": 0.3047,
+     "age_ma": 31.95,
      "age_16_84_ma": [
-      22.6,
-      32.25
+      26.61,
+      37.96
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 0.26,
+    "age_ma": 0.28,
     "age_16_84_ma": [
-     0.06,
-     0.68
+     0.07,
+     0.75
     ],
-    "ungraded_in_range": 52,
+    "ungraded_in_range": 51,
     "marked": {
-     "n": 52,
-     "density_km2": 0.1868,
-     "age_ma": 19.42,
+     "n": 51,
+     "density_km2": 0.2014,
+     "age_ma": 20.94,
      "age_16_84_ma": [
-      16.87,
-      22.22
+      18.16,
+      23.99
      ]
     }
    }
@@ -356,38 +485,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 43.03,
+    "age_ma": 50.65,
     "age_16_84_ma": [
-     10.73,
-     114.29
+     12.62,
+     134.52
     ],
     "ungraded_in_range": 1,
     "marked": {
      "n": 1,
-     "density_km2": 0.0084,
-     "age_ma": 104.19,
+     "density_km2": 0.0098,
+     "age_ma": 122.64,
      "age_16_84_ma": [
-      43.97,
-      204.84
+      51.75,
+      241.1
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 18.51,
+    "age_ma": 20.35,
     "age_16_84_ma": [
-     4.61,
-     49.16
+     5.07,
+     54.04
     ],
     "ungraded_in_range": 9,
     "marked": {
      "n": 9,
-     "density_km2": 0.0323,
-     "age_ma": 258.21,
+     "density_km2": 0.0355,
+     "age_ma": 283.84,
      "age_16_84_ma": [
-      184.04,
-      350.11
+      202.3,
+      384.86
      ]
     }
    }
@@ -409,38 +538,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 1.84,
+    "age_ma": 2.17,
     "age_16_84_ma": [
-     0.46,
-     4.9
+     0.54,
+     5.77
     ],
     "ungraded_in_range": 9,
     "marked": {
      "n": 9,
-     "density_km2": 0.0752,
-     "age_ma": 25.73,
+     "density_km2": 0.0885,
+     "age_ma": 30.28,
      "age_16_84_ma": [
-      18.34,
-      34.88
+      21.58,
+      41.06
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 0.79,
+    "age_ma": 0.87,
     "age_16_84_ma": [
-     0.2,
-     2.11
+     0.22,
+     2.32
     ],
-    "ungraded_in_range": 24,
+    "ungraded_in_range": 23,
     "marked": {
-     "n": 24,
-     "density_km2": 0.0862,
-     "age_ma": 28.23,
+     "n": 23,
+     "density_km2": 0.0908,
+     "age_ma": 29.78,
      "age_16_84_ma": [
-      22.93,
-      34.3
+      24.08,
+      36.32
      ]
     }
    }
@@ -462,38 +591,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 16.27,
+    "age_ma": 19.14,
     "age_16_84_ma": [
-     4.05,
-     43.2
+     4.77,
+     50.85
     ],
     "ungraded_in_range": 2,
     "marked": {
      "n": 2,
-     "density_km2": 0.0167,
-     "age_ma": 62.75,
+     "density_km2": 0.0197,
+     "age_ma": 73.86,
      "age_16_84_ma": [
-      32.08,
-      108.83
+      37.76,
+      128.09
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 7.0,
+    "age_ma": 7.69,
     "age_16_84_ma": [
-     1.74,
-     18.58
+     1.92,
+     20.43
     ],
     "ungraded_in_range": 16,
     "marked": {
      "n": 16,
-     "density_km2": 0.0575,
-     "age_ma": 168.25,
+     "density_km2": 0.0632,
+     "age_ma": 184.95,
      "age_16_84_ma": [
-      130.4,
-      212.82
+      143.34,
+      233.94
      ]
     }
    }
@@ -514,39 +643,39 @@
    },
    "brain_coral": {
     "n": 2,
-    "density_km2": 0.0167,
-    "age_ma": 61.84,
+    "density_km2": 0.0197,
+    "age_ma": 72.79,
     "age_16_84_ma": [
-     31.62,
-     107.26
+     37.22,
+     126.25
     ],
     "ungraded_in_range": 2,
     "marked": {
      "n": 2,
-     "density_km2": 0.0167,
-     "age_ma": 61.84,
+     "density_km2": 0.0197,
+     "age_ma": 72.79,
      "age_16_84_ma": [
-      31.62,
-      107.26
+      37.22,
+      126.25
      ]
     }
    },
    "around": {
     "n": 19,
-    "density_km2": 0.0683,
-    "age_ma": 195.67,
+    "density_km2": 0.075,
+    "age_ma": 215.08,
     "age_16_84_ma": [
-     154.86,
-     243.1
+     170.22,
+     267.22
     ],
     "ungraded_in_range": 19,
     "marked": {
      "n": 19,
-     "density_km2": 0.0683,
-     "age_ma": 195.67,
+     "density_km2": 0.075,
+     "age_ma": 215.08,
      "age_16_84_ma": [
-      154.86,
-      243.1
+      170.22,
+      267.22
      ]
     }
    }
@@ -568,38 +697,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 0.69,
+    "age_ma": 0.82,
     "age_16_84_ma": [
-     0.17,
-     1.84
+     0.2,
+     2.17
     ],
     "ungraded_in_range": 26,
     "marked": {
      "n": 26,
-     "density_km2": 0.2171,
-     "age_ma": 26.72,
+     "density_km2": 0.2556,
+     "age_ma": 31.46,
      "age_16_84_ma": [
-      21.88,
-      32.23
+      25.76,
+      37.94
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 0.3,
+    "age_ma": 0.33,
     "age_16_84_ma": [
-     0.07,
-     0.79
+     0.08,
+     0.87
     ],
     "ungraded_in_range": 36,
     "marked": {
      "n": 36,
-     "density_km2": 0.1293,
-     "age_ma": 15.81,
+     "density_km2": 0.1422,
+     "age_ma": 17.38,
      "age_16_84_ma": [
-      13.34,
-      18.56
+      14.66,
+      20.4
      ]
     }
    }
@@ -621,38 +750,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 5.39,
+    "age_ma": 6.35,
     "age_16_84_ma": [
-     1.34,
-     14.33
+     1.58,
+     16.86
     ],
     "ungraded_in_range": 5,
     "marked": {
      "n": 5,
-     "density_km2": 0.0418,
-     "age_ma": 44.12,
+     "density_km2": 0.0491,
+     "age_ma": 51.93,
      "age_16_84_ma": [
-      28.17,
-      65.23
+      33.16,
+      76.77
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 2.32,
+    "age_ma": 2.55,
     "age_16_84_ma": [
-     0.58,
-     6.16
+     0.64,
+     6.77
     ],
-    "ungraded_in_range": 22,
+    "ungraded_in_range": 21,
     "marked": {
-     "n": 22,
-     "density_km2": 0.079,
-     "age_ma": 75.88,
+     "n": 21,
+     "density_km2": 0.0829,
+     "age_ma": 79.73,
      "age_16_84_ma": [
-      61.05,
-      92.93
+      63.82,
+      98.08
      ]
     }
    }
@@ -674,38 +803,38 @@
    "brain_coral": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 4.52,
+    "age_ma": 5.32,
     "age_16_84_ma": [
-     1.13,
-     12.01
+     1.33,
+     14.14
     ],
     "ungraded_in_range": 5,
     "marked": {
      "n": 5,
-     "density_km2": 0.0418,
-     "age_ma": 36.99,
+     "density_km2": 0.0491,
+     "age_ma": 43.54,
      "age_16_84_ma": [
-      23.62,
-      54.69
+      27.8,
+      64.37
      ]
     }
    },
    "around": {
     "n": 0,
     "density_km2": 0.0,
-    "age_ma": 1.95,
+    "age_ma": 2.14,
     "age_16_84_ma": [
-     0.48,
-     5.17
+     0.53,
+     5.68
     ],
-    "ungraded_in_range": 31,
+    "ungraded_in_range": 30,
     "marked": {
-     "n": 31,
-     "density_km2": 0.1114,
-     "age_ma": 88.87,
+     "n": 30,
+     "density_km2": 0.1185,
+     "age_ma": 94.61,
      "age_16_84_ma": [
-      74.01,
-      105.6
+      78.55,
+      112.72
      ]
     }
    }
@@ -726,42 +855,232 @@
    },
    "brain_coral": {
     "n": 5,
-    "density_km2": 0.0418,
-    "age_ma": 36.99,
+    "density_km2": 0.0491,
+    "age_ma": 43.54,
     "age_16_84_ma": [
-     23.62,
-     54.69
+     27.8,
+     64.37
     ],
     "ungraded_in_range": 5,
     "marked": {
      "n": 5,
-     "density_km2": 0.0418,
-     "age_ma": 36.99,
+     "density_km2": 0.0491,
+     "age_ma": 43.54,
      "age_16_84_ma": [
-      23.62,
-      54.69
+      27.8,
+      64.37
      ]
     }
    },
    "around": {
-    "n": 31,
-    "density_km2": 0.1114,
-    "age_ma": 88.87,
+    "n": 30,
+    "density_km2": 0.1185,
+    "age_ma": 94.61,
     "age_16_84_ma": [
-     74.01,
-     105.6
+     78.55,
+     112.72
     ],
-    "ungraded_in_range": 31,
+    "ungraded_in_range": 30,
     "marked": {
-     "n": 31,
-     "density_km2": 0.1114,
-     "age_ma": 88.87,
+     "n": 30,
+     "density_km2": 0.1185,
+     "age_ma": 94.61,
      "age_16_84_ma": [
-      74.01,
-      105.6
+      78.55,
+      112.72
      ]
     }
    }
   }
- ]
+ ],
+ "by_latitude": [
+  {
+   "lat_deg": [
+    -90.0,
+    41.0
+   ],
+   "site_lats": [
+    38.65,
+    38.91,
+    39.5,
+    39.77,
+    40.56
+   ],
+   "images": 5,
+   "brain_coral": {
+    "area_km2": 69.0,
+    "50-105 m": {
+     "n": 25,
+     "density_km2": 0.3622,
+     "age_ma": 41.33,
+     "age_16_84_ma": [
+      33.71,
+      50.02
+     ]
+    },
+    "70-130 m": {
+     "n": 6,
+     "density_km2": 0.0869,
+     "age_ma": 30.79,
+     "age_16_84_ma": [
+      20.4,
+      44.24
+     ]
+    },
+    "130-240 m": {
+     "n": 1,
+     "density_km2": 0.0145,
+     "age_ma": 48.85,
+     "age_16_84_ma": [
+      20.61,
+      96.03
+     ]
+    }
+   },
+   "around": {
+    "area_km2": 80.2,
+    "50-105 m": {
+     "n": 27,
+     "density_km2": 0.3368,
+     "age_ma": 38.36,
+     "age_16_84_ma": [
+      31.53,
+      46.11
+     ]
+    },
+    "70-130 m": {
+     "n": 8,
+     "density_km2": 0.0998,
+     "age_ma": 34.45,
+     "age_16_84_ma": [
+      24.07,
+      47.47
+     ]
+    },
+    "130-240 m": {
+     "n": 4,
+     "density_km2": 0.0499,
+     "age_ma": 117.04,
+     "age_16_84_ma": [
+      71.17,
+      179.48
+     ]
+    }
+   }
+  },
+  {
+   "lat_deg": [
+    41.0,
+    90.0
+   ],
+   "site_lats": [
+    41.45,
+    41.79,
+    41.95,
+    42.17,
+    42.41,
+    42.48,
+    42.74
+   ],
+   "images": 10,
+   "brain_coral": {
+    "area_km2": 32.7,
+    "50-105 m": {
+     "n": 3,
+     "density_km2": 0.0917,
+     "age_ma": 12.48,
+     "age_16_84_ma": [
+      7.09,
+      20.11
+     ]
+    },
+    "70-130 m": {
+     "n": 3,
+     "density_km2": 0.0917,
+     "age_ma": 35.76,
+     "age_16_84_ma": [
+      20.31,
+      57.64
+     ]
+    },
+    "130-240 m": {
+     "n": 1,
+     "density_km2": 0.0306,
+     "age_ma": 103.06,
+     "age_16_84_ma": [
+      43.49,
+      202.61
+     ]
+    }
+   },
+   "around": {
+    "area_km2": 173.1,
+    "50-105 m": {
+     "n": 12,
+     "density_km2": 0.0693,
+     "age_ma": 8.14,
+     "age_16_84_ma": [
+      6.06,
+      10.63
+     ]
+    },
+    "70-130 m": {
+     "n": 15,
+     "density_km2": 0.0867,
+     "age_ma": 28.84,
+     "age_16_84_ma": [
+      22.17,
+      36.74
+     ]
+    },
+    "130-240 m": {
+     "n": 7,
+     "density_km2": 0.0404,
+     "age_ma": 89.02,
+     "age_16_84_ma": [
+      60.73,
+      125.01
+     ]
+    }
+   }
+  }
+ ],
+ "band_split_test": {
+  "brain_coral 50-105 m": {
+   "north": 3,
+   "total": 28,
+   "north_area_share": 0.322,
+   "p_equal_density": 0.0141
+  },
+  "brain_coral 70-130 m": {
+   "north": 3,
+   "total": 9,
+   "north_area_share": 0.322,
+   "p_equal_density": 1.0
+  },
+  "brain_coral 130-240 m": {
+   "north": 1,
+   "total": 2,
+   "north_area_share": 0.322,
+   "p_equal_density": 0.5397
+  },
+  "around 50-105 m": {
+   "north": 12,
+   "total": 39,
+   "north_area_share": 0.683,
+   "p_equal_density": 0.0
+  },
+  "around 70-130 m": {
+   "north": 15,
+   "total": 23,
+   "north_area_share": 0.683,
+   "p_equal_density": 0.8231
+  },
+  "around 130-240 m": {
+   "north": 7,
+   "total": 11,
+   "north_area_share": 0.683,
+   "p_equal_density": 0.7509
+  }
+ }
 }

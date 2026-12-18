@@ -746,6 +746,62 @@ def _age_entry(n: int, lo: float, hi: float, area_km2: float) -> dict:
 
 
 POPULATION = {"fresh": {"fresh"}, "fresh+partial": {"fresh", "moderate"}}
+MARS_RADIUS_M = 3396190.0
+BAND_RANGES = ((50.0, 105.0), (70.0, 130.0), (130.0, 240.0))
+
+
+def group_sites(boxes: dict[str, tuple], min_overlap: float = 0.3) -> list[list[str]]:
+    """Images whose footprints (lat_min, lat_max, lon_min, lon_max) overlap by more than
+    `min_overlap` of the smaller one, joined into sites: the same ground counted once."""
+    if not 0 < min_overlap <= 1:
+        raise ValueError("min_overlap must be in (0, 1]")
+
+    def share(a: tuple, b: tuple) -> float:
+        la = max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
+        lo = max(0.0, min(a[3], b[3]) - max(a[2], b[2]))
+        size = min((a[1] - a[0]) * (a[3] - a[2]), (b[1] - b[0]) * (b[3] - b[2]))
+        return la * lo / size if size > 0 else 0.0
+
+    names = sorted(boxes)
+    site = {n: n for n in names}
+    for i, a in enumerate(names):
+        for b in names[i + 1 :]:
+            if share(boxes[a], boxes[b]) > min_overlap and site[a] != site[b]:
+                old = site[b]
+                for n in names:
+                    if site[n] == old:
+                        site[n] = site[a]
+    groups: dict[str, list[str]] = {}
+    for n in names:
+        groups.setdefault(site[n], []).append(n)
+    return list(groups.values())
+
+
+def split_p(k: int, n: int, share: float) -> float:
+    """Two-sided exact binomial test: chance of a split as uneven as k of n craters falling on
+    ground that is `share` of the area, if both parts had the same density (scipy's method:
+    the outcomes no more likely than k)."""
+    from math import comb
+
+    if not 0 <= k <= n or not 0 < share < 1:
+        raise ValueError("need 0 <= k <= n and 0 < share < 1")
+    pmf = [comb(n, j) * share**j * (1 - share) ** (n - j) for j in range(n + 1)]
+    return min(1.0, sum(q for q in pmf if q <= pmf[k] * (1 + 1e-7)))
+
+
+def union_craters(craters: list[tuple]) -> list[tuple]:
+    """Craters (lat, lon, diameter_m, ...) from several images of one site, a crater seen in
+    more than one image kept once (centres closer than half the larger diameter)."""
+    out: list[tuple] = []
+    for c in craters:
+        for d in out:
+            dy = np.radians(c[0] - d[0])
+            dx = np.radians(c[1] - d[1]) * np.cos(np.radians(c[0]))
+            if MARS_RADIUS_M * np.hypot(dy, dx) < 0.5 * max(c[2], d[2]):
+                break
+        else:
+            out.append(c)
+    return out
 
 
 def cmd_count(args: argparse.Namespace) -> None:
@@ -759,23 +815,54 @@ def cmd_count(args: argparse.Namespace) -> None:
         sys.exit("--d-min must be positive")
     human = human_labels(args.labels)
     grades = human_grades(args.labels)
-    area = {1: 0.0, 0: 0.0}
-    found: dict[int, list[tuple[float, str]]] = {1: [], 0: []}
+    if not 0 < args.min_overlap <= 1:
+        sys.exit("--min-overlap must be in (0, 1]")
+    if any(not -90 < e < 90 for e in args.lat_edges):
+        sys.exit("--lat-edges must lie between -90 and 90")
+    per_image: dict[str, dict] = {}
     unlabelled = {1: 0, 0: 0}
     for f in sorted(CACHE.glob("*/candidates.npz")):
         obs = f.parent.name
         z = dict(np.load(f))
-        area[1] += float(z["area_inside_km2"])
-        area[0] += float(z["area_outside_km2"])
         if not len(z["row"]) or not f.with_name("p.npy").exists():
             continue
         p = np.load(f.with_name("p.npy"))
+        marked = []
         for i in one_per_crater(obs, z, p, human, args.d_min):
             key, reg = f"CTX-{obs}:{i}", int(z["region"][i])
             if human.get(key) == 1:
-                found[reg].append((float(z["diameter_m"][i]), grades.get(key, "")))
-            elif key not in human:
+                marked.append(
+                    (
+                        float(z["lat"][i]),
+                        float(z["lon"][i]),
+                        float(z["diameter_m"][i]),
+                        reg,
+                        grades.get(key, ""),
+                    )
+                )
+            elif key not in human and reg >= 0:
                 unlabelled[reg] += 1
+        per_image[obs] = {
+            "box": (z["lat"].min(), z["lat"].max(), z["lon"].min(), z["lon"].max()),
+            "lat": float(np.median(z["lat"])),
+            "area": {1: float(z["area_inside_km2"]), 0: float(z["area_outside_km2"])},
+            "marked": marked,
+        }
+    # Several HiRISE observations share one CTX window: their ground is counted once, as a site.
+    # A site's area is its largest image's (the union is at least that), its craters the union
+    # of all its images' marked craters, so a merged site's density leans high.
+    sites = []
+    for names in group_sites({k: v["box"] for k, v in per_image.items()}, args.min_overlap):
+        sites.append(
+            {
+                "images": names,
+                "lat": float(np.median([per_image[n]["lat"] for n in names])),
+                "area": {r: max(per_image[n]["area"][r] for n in names) for r in (1, 0)},
+                "marked": union_craters([c for n in names for c in per_image[n]["marked"]]),
+            }
+        )
+    area = {r: sum(s_["area"][r] for s_ in sites) for r in (1, 0)}
+    found = {r: [(c[2], c[4]) for s_ in sites for c in s_["marked"] if c[3] == r] for r in (1, 0)}
     # Completeness: candidates drawn at random from the unlabelled ones (the count set's tail
     # and the random set), as labelled since.
     drawn = []
@@ -790,6 +877,21 @@ def cmd_count(args: argparse.Namespace) -> None:
     report: dict = {
         "d_min_m": args.d_min,
         "area_km2": {"brain_coral": round(area[1], 1), "around": round(area[0], 1)},
+        "area_km2_summed_over_images": {
+            "brain_coral": round(sum(v["area"][1] for v in per_image.values()), 1),
+            "around": round(sum(v["area"][0] for v in per_image.values()), 1),
+        },
+        "sites": [
+            {
+                "images": s_["images"],
+                "lat_deg": round(s_["lat"], 2),
+                "area_km2": {
+                    "brain_coral": round(s_["area"][1], 2),
+                    "around": round(s_["area"][0], 2),
+                },
+            }
+            for s_ in sites
+        ],
         "graded": int(sum(bool(g) for reg in found.values() for _, g in reg)),
         "completeness": {
             "random_candidates_labelled": n,
@@ -832,6 +934,45 @@ def cmd_count(args: argparse.Namespace) -> None:
                 "marked": _age_entry(len(inside), lo, hi, area[reg]),
             }
         report["rows"].append(row)
+    # Latitude: sites south and north of each edge, every crater marked (graded or not).
+    edges = [-90.0, *sorted(args.lat_edges), 90.0]
+    report["by_latitude"] = []
+    for a, b in zip(edges, edges[1:], strict=False):
+        band = [s_ for s_ in sites if a <= s_["lat"] < b]
+        if not band:
+            continue
+        entry = {
+            "lat_deg": [a, b],
+            "site_lats": sorted(round(s_["lat"], 2) for s_ in band),
+            "images": sum(len(s_["images"]) for s_ in band),
+        }
+        for reg, name in ((1, "brain_coral"), (0, "around")):
+            a_km2 = sum(s_["area"][reg] for s_ in band)
+            ds = [c[2] for s_ in band for c in s_["marked"] if c[3] == reg]
+            entry[name] = {"area_km2": round(a_km2, 1)}
+            for lo, hi in BAND_RANGES:
+                n = sum(lo <= d < hi for d in ds)
+                entry[name][f"{lo:.0f}-{hi:.0f} m"] = (
+                    _age_entry(n, lo, hi, a_km2) if a_km2 else None
+                )
+        report["by_latitude"].append(entry)
+    # With two bands: is the split of each range's craters between them what equal densities
+    # would give (exact binomial on the area share)?
+    if len(report["by_latitude"]) == 2:
+        s_, n_ = report["by_latitude"]
+        report["band_split_test"] = {}
+        for name in ("brain_coral", "around"):
+            a_s, a_n = s_[name]["area_km2"], n_[name]["area_km2"]
+            for lo, hi in BAND_RANGES:
+                key = f"{lo:.0f}-{hi:.0f} m"
+                k, m = n_[name][key]["n"], s_[name][key]["n"] + n_[name][key]["n"]
+                if m:
+                    report["band_split_test"][f"{name} {key}"] = {
+                        "north": k,
+                        "total": m,
+                        "north_area_share": round(a_n / (a_s + a_n), 3),
+                        "p_equal_density": round(split_p(k, m, a_n / (a_s + a_n)), 4),
+                    }
     out = Path("docs/validation/ctx_coral_counts.json")
     out.write_text(json.dumps(report, indent=1))
     print(json.dumps({k: v for k, v in report.items() if k != "rows"}, indent=1))
@@ -1047,6 +1188,15 @@ def main(argv: list[str] | None = None) -> int:
     co.add_argument("--labels", type=Path, nargs="+", required=True)
     co.add_argument("--d-min", type=float, default=50.0)
     co.add_argument("--sets", type=Path, default=Path("web/labelsets/hirise"))
+    co.add_argument(
+        "--min-overlap",
+        type=float,
+        default=0.3,
+        help="images sharing this much ground form one site",
+    )
+    co.add_argument(
+        "--lat-edges", type=float, nargs="*", default=[41.0], help="latitude band edges (deg N)"
+    )
     co.set_defaults(func=cmd_count)
     ch = sub.add_parser("chips")
     ch.add_argument("--n", type=int, default=60, help="chips per image")

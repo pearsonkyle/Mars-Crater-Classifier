@@ -409,7 +409,12 @@ def ctx_counts_section() -> list[str]:
     out = [
         f"Craters people marked on CTX (one per crater, ≥ {r['d_min_m']:.0f} m) on"
         f" {r['area_km2']['brain_coral']} km² of brain coral and {r['area_km2']['around']} km² around"
-        f" it, in the diameter ranges of Morgan et al. (2025) Table 1 (Ismenius Lacus, which these"
+        f" it (images of the same ground merged into one site: {len(r['sites'])} sites from"
+        f" {sum(len(x['images']) for x in r['sites'])} images; summed per image the areas were"
+        f" {r['area_km2_summed_over_images']['brain_coral']} and"
+        f" {r['area_km2_summed_over_images']['around']} km², a merged site taking its largest"
+        " image's area and every crater marked in any of its images, so its density leans high),"
+        " in the diameter ranges of Morgan et al. (2025) Table 1 (Ismenius Lacus, which these"
         f" images lie in). {r['graded']} craters graded so far, so only the rows for all craters"
         " compare like with like; for the fresh rows the count below is every marked crater, an"
         " upper limit on the fresh ones.",
@@ -440,6 +445,36 @@ def ctx_counts_section() -> list[str]:
         + c["not_measured"]
         + ".",
     ]
+    if r.get("by_latitude"):
+        out += [
+            "",
+            "By latitude, every marked crater (graded or not), sites split at"
+            f" {r['by_latitude'][0]['lat_deg'][1]:.0f}° N. The two bands are also two places"
+            " (Deuteronilus near 22–25° E, Protonilus near 46–50° E), so latitude and place are not"
+            " separated. p: exact binomial chance of a north/south split at least this uneven if both"
+            " bands had the same density.",
+            "",
+            "| Ground | D (m) | South: n / km², age (Ma) | North: n / km², age (Ma) | p |",
+            "|---|---|---|---|---|",
+        ]
+        s_, n_ = r["by_latitude"]
+        for name, label in (("brain_coral", "Brain coral"), ("around", "Around")):
+            for key in (k for k in s_[name] if k.endswith(" m")):
+                a, b = s_[name][key], n_[name][key]
+                t = r["band_split_test"].get(f"{name} {key}")
+                pv = (
+                    "–"
+                    if t is None
+                    else (
+                        "< 0.0001" if t["p_equal_density"] < 1e-4 else f"{t['p_equal_density']:.3g}"
+                    )
+                )
+                out.append(
+                    f"| {label} | {key[:-2]} | {a['n']} / {s_[name]['area_km2']}, {a['age_ma']:.3g}"
+                    f" ({a['age_16_84_ma'][0]:.3g}–{a['age_16_84_ma'][1]:.3g}) | {b['n']} /"
+                    f" {n_[name]['area_km2']}, {b['age_ma']:.3g} ({b['age_16_84_ma'][0]:.3g}–"
+                    f"{b['age_16_84_ma'][1]:.3g}) | {pv} |"
+                )
     return out
 
 

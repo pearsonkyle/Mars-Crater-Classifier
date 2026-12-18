@@ -1,6 +1,6 @@
 # Validation
 
-marscrater 0.5.0, written by `scripts/make_validation.py` on 2026-12-17. Do not edit by hand.
+marscrater 0.6.0, written by `scripts/make_validation.py` on 2026-12-18. Do not edit by hand.
 
 ## 1. Crater retention ages (chronology, production function, Poisson ages)
 
@@ -187,26 +187,37 @@ The second look measures the same features in the image's HiRISE browse (about 3
 
 ### 6d. Crater counts on brain coral from CTX, against Morgan et al. (2025)
 
-Craters people marked on CTX (one per crater, ≥ 50 m) on 119.7 km² of brain coral and 278.4 km² around it, in the diameter ranges of Morgan et al. (2025) Table 1 (Ismenius Lacus, which these images lie in). 0 craters graded so far, so only the rows for all craters compare like with like; for the fresh rows the count below is every marked crater, an upper limit on the fresh ones.
+Craters people marked on CTX (one per crater, ≥ 50 m) on 101.7 km² of brain coral and 253.2 km² around it (images of the same ground merged into one site: 12 sites from 15 images; summed per image the areas were 119.7 and 278.4 km², a merged site taking its largest image's area and every crater marked in any of its images, so its density leans high), in the diameter ranges of Morgan et al. (2025) Table 1 (Ismenius Lacus, which these images lie in). 0 craters graded so far, so only the rows for all craters compare like with like; for the fresh rows the count below is every marked crater, an upper limit on the fresh ones.
 
 | Landform | Population | D (m) | Morgan: n / km², age (Ma) | Brain coral (CTX): n, age (Ma, 16–84 %) | Around: n, age (Ma) |
 |---|---|---|---|---|---|
-| CCF | fresh (all marked) | 50–105 | 14 / 491 = 0.029, 3.3 ± 0.9 | 28 (0.234/km²), 26.6 (21.9–31.9) | 39, 15.8 |
-| CCF | fresh (all marked) | 140–280 | 6 / 491 = 0.012, 33.0 ± 12.0 | 2 (0.017/km²), 54.8 (28–95) | 9, 85.2 |
-| CCF | fresh+partial (all marked) | 100–130 | 10 / 491 = 0.020, 30.0 ± 9.0 | 2 (0.017/km²), 31.4 (16.1–54.4) | 10, 53.9 |
-| CCF | fresh+partial (all marked) | 130–240 | 21 / 491 = 0.043, 88.0 ± 19.0 | 2 (0.017/km²), 44.9 (22.9–77.8) | 11, 84.2 |
-| CCF | all | 120–230 | 62 / 491 = 0.126, 194.0 ± 24.0 | 4 (0.033/km²), 60.1 (36.5–92.1) | 17, 97.7 |
-| LDA | fresh (all marked) | 50–150 | 104 / 3665 = 0.028, 2.9 ± 0.28 | 31 (0.259/km²), 27.1 (22.6–32.2) | 52, 19.4 |
-| LDA | fresh (all marked) | 200–480 | 10 / 3665 = 0.003, 21.5 ± 6.55 | 1 (0.008/km²), 104 (44–205) | 9, 258 |
-| LDA | fresh+partial (all marked) | 70–130 | 267 / 3665 = 0.073, 23.1 ± 1.4 | 9 (0.075/km²), 25.7 (18.3–34.9) | 24, 28.2 |
-| LDA | fresh+partial (all marked) | 150–480 | 63 / 3665 = 0.017, 48.0 ± 6.0 | 2 (0.017/km²), 62.8 (32.1–109) | 16, 168 |
-| LDA | all | 150–750 | 293 / 3665 = 0.080, 220.0 ± 13.0 | 2 (0.017/km²), 61.8 (31.6–107) | 19, 196 |
-| LVF | fresh (all marked) | 50–90 | 33 / 1527 = 0.022, 2.58 ± 0.45 | 26 (0.217/km²), 26.7 (21.9–32.2) | 36, 15.8 |
-| LVF | fresh (all marked) | 105–300 | 39 / 1527 = 0.025, 23.7 ± 3.8 | 5 (0.042/km²), 44.1 (28.2–65.2) | 22, 75.9 |
-| LVF | fresh+partial (all marked) | 100–500 | 147 / 1527 = 0.096, 75.0 ± 6.0 | 5 (0.042/km²), 37 (23.6–54.7) | 31, 88.9 |
-| LVF | all | 100–500 | 461 / 1527 = 0.302, 235.0 ± 11.0 | 5 (0.042/km²), 37 (23.6–54.7) | 31, 88.9 |
+| CCF | fresh (all marked) | 50–105 | 14 / 491 = 0.029, 3.3 ± 0.9 | 28 (0.275/km²), 31.3 (25.8–37.5) | 39, 17.4 |
+| CCF | fresh (all marked) | 140–280 | 6 / 491 = 0.012, 33.0 ± 12.0 | 2 (0.020/km²), 64.4 (33–112) | 9, 93.6 |
+| CCF | fresh+partial (all marked) | 100–130 | 10 / 491 = 0.020, 30.0 ± 9.0 | 2 (0.020/km²), 36.9 (18.9–64.1) | 9, 53.7 |
+| CCF | fresh+partial (all marked) | 130–240 | 21 / 491 = 0.043, 88.0 ± 19.0 | 2 (0.020/km²), 52.8 (27–91.6) | 11, 92.6 |
+| CCF | all | 120–230 | 62 / 491 = 0.126, 194.0 ± 24.0 | 4 (0.039/km²), 70.7 (43–108) | 17, 107 |
+| LDA | fresh (all marked) | 50–150 | 104 / 3665 = 0.028, 2.9 ± 0.28 | 31 (0.305/km²), 31.9 (26.6–38) | 51, 20.9 |
+| LDA | fresh (all marked) | 200–480 | 10 / 3665 = 0.003, 21.5 ± 6.55 | 1 (0.010/km²), 123 (51.8–241) | 9, 284 |
+| LDA | fresh+partial (all marked) | 70–130 | 267 / 3665 = 0.073, 23.1 ± 1.4 | 9 (0.088/km²), 30.3 (21.6–41.1) | 23, 29.8 |
+| LDA | fresh+partial (all marked) | 150–480 | 63 / 3665 = 0.017, 48.0 ± 6.0 | 2 (0.020/km²), 73.9 (37.8–128) | 16, 185 |
+| LDA | all | 150–750 | 293 / 3665 = 0.080, 220.0 ± 13.0 | 2 (0.020/km²), 72.8 (37.2–126) | 19, 215 |
+| LVF | fresh (all marked) | 50–90 | 33 / 1527 = 0.022, 2.58 ± 0.45 | 26 (0.256/km²), 31.5 (25.8–37.9) | 36, 17.4 |
+| LVF | fresh (all marked) | 105–300 | 39 / 1527 = 0.025, 23.7 ± 3.8 | 5 (0.049/km²), 51.9 (33.2–76.8) | 21, 79.7 |
+| LVF | fresh+partial (all marked) | 100–500 | 147 / 1527 = 0.096, 75.0 ± 6.0 | 5 (0.049/km²), 43.5 (27.8–64.4) | 30, 94.6 |
+| LVF | all | 100–500 | 461 / 1527 = 0.302, 235.0 ± 11.0 | 5 (0.049/km²), 43.5 (27.8–64.4) | 30, 94.6 |
 
 Completeness: 0 craters among 222 unlabelled candidates drawn at random and labelled since (share under 1.34% at 95 %), so at most 76 craters are missed among the 5683 unlabelled candidates on brain coral and 177 around it. Not measured: craters the detector never proposed (no complete independent count).
+
+By latitude, every marked crater (graded or not), sites split at 41° N. The two bands are also two places (Deuteronilus near 22–25° E, Protonilus near 46–50° E), so latitude and place are not separated. p: exact binomial chance of a north/south split at least this uneven if both bands had the same density.
+
+| Ground | D (m) | South: n / km², age (Ma) | North: n / km², age (Ma) | p |
+|---|---|---|---|---|
+| Brain coral | 50-105 | 25 / 69.0, 41.3 (33.7–50) | 3 / 32.7, 12.5 (7.09–20.1) | 0.0141 |
+| Brain coral | 70-130 | 6 / 69.0, 30.8 (20.4–44.2) | 3 / 32.7, 35.8 (20.3–57.6) | 1 |
+| Brain coral | 130-240 | 1 / 69.0, 48.9 (20.6–96) | 1 / 32.7, 103 (43.5–203) | 0.54 |
+| Around | 50-105 | 27 / 80.2, 38.4 (31.5–46.1) | 12 / 173.1, 8.14 (6.06–10.6) | < 0.0001 |
+| Around | 70-130 | 8 / 80.2, 34.5 (24.1–47.5) | 15 / 173.1, 28.8 (22.2–36.7) | 0.823 |
+| Around | 130-240 | 4 / 80.2, 117 (71.2–179) | 7 / 173.1, 89 (60.7–125) | 0.751 |
 
 ### 6e. Open datasets, topography and resolution
 

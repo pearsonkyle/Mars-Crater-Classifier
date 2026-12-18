@@ -99,3 +99,39 @@ def test_upper_rate_is_the_clopper_pearson_bound() -> None:
     assert cc.upper_rate(0, 300) == pytest.approx(3 / 300, rel=0.01)
     with pytest.raises(ValueError):
         cc.upper_rate(3, 2)
+
+
+def test_overlapping_images_merge_into_one_site() -> None:
+    from ctx_coral import group_sites
+
+    boxes = {
+        "a": (41.39, 41.50, 48.70, 48.84),
+        "b": (41.40, 41.51, 48.70, 48.78),  # same ground as a
+        "c": (41.38, 41.51, 48.70, 48.84),  # same ground as a and b
+        "d": (42.12, 42.22, 49.50, 49.64),  # elsewhere
+        "e": (42.20, 42.57, 49.63, 49.80),  # touches d at a corner only
+    }
+    sites = group_sites(boxes, min_overlap=0.3)
+    assert sorted(sorted(s) for s in sites) == [["a", "b", "c"], ["d"], ["e"]]
+
+
+def test_a_crater_seen_in_two_images_counts_once() -> None:
+    from ctx_coral import union_craters
+
+    lat, lon = 41.45, 48.75
+    k = 180 / np.pi / 3396190.0  # degrees per metre
+    craters = [
+        (lat, lon, 110.0),
+        (lat + 4 * k, lon, 119.0),  # the same crater 4 m away in another image
+        (lat + 500 * k, lon, 110.0),  # another crater 500 m north
+    ]
+    assert len(union_craters(craters)) == 2
+
+
+def test_band_split_test_is_the_binomial_tail() -> None:
+    from ctx_coral import split_p
+    from scipy.stats import binomtest
+
+    for k, n, share in ((3, 28, 32.7 / 101.7), (10, 20, 0.5), (0, 5, 0.3)):
+        want = binomtest(k, n, share).pvalue
+        assert abs(split_p(k, n, share) - want) < 1e-9
