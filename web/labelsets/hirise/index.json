@@ -5,6 +5,16 @@
   "lat_deg": null,
   "lon_deg": null,
   "dtm": "",
+  "set": "CTX, every unlabelled candidate \u2265 50 m with p \u2265 0.02, not yet seen",
+  "file": "CTX_next",
+  "n": 132
+ },
+ {
+  "scene": "CTX mosaics, Deuteronilus and Protonilus",
+  "terrain": "CTX (left) and the HiRISE browse (right), brain coral and the ground around it",
+  "lat_deg": null,
+  "lon_deg": null,
+  "dtm": "",
   "set": "CTX craters you marked, to grade (1 fresh, 2 moderate, 3 heavy), \u2265 50 m",
   "file": "CTX_grade",
   "n": 104
@@ -20,16 +30,6 @@
   "n": 282
  },
  {
-  "scene": "CTX mosaics, Deuteronilus and Protonilus",
-  "terrain": "CTX (left) and the HiRISE browse (right), brain coral and the ground around it",
-  "lat_deg": null,
-  "lon_deg": null,
-  "dtm": "",
-  "set": "CTX count set: every candidate \u2265 50 m with p \u2265 0.1 and 15 below per image",
-  "file": "CTX_count",
-  "n": 1085
- },
- {
   "scene": "ESP_016287_2205",
   "terrain": "Lineated valley floor north of Arabia",
   "lat_deg": 40.05,
@@ -40,16 +40,6 @@
   "set": "sample"
  },
  {
-  "scene": "ESP_016287_2205",
-  "terrain": "Lineated valley floor north of Arabia",
-  "lat_deg": 40.05,
-  "lon_deg": 15.52,
-  "dtm": "DTEED_077488_2205_016287_2205_A01",
-  "n": 484,
-  "file": "ESP_016287_2205_all150",
-  "set": "every candidate \u2265 150 m, for a count"
- },
- {
   "scene": "ESP_033653_2225",
   "terrain": "Ice-rich lobate debris apron",
   "lat_deg": 42.09,
@@ -58,16 +48,6 @@
   "n": 140,
   "file": "ESP_033653_2225",
   "set": "sample"
- },
- {
-  "scene": "ESP_033653_2225",
-  "terrain": "Ice-rich lobate debris apron",
-  "lat_deg": 42.09,
-  "lon_deg": 18.51,
-  "dtm": "DTEEC_033653_2225_033363_2225_A01",
-  "n": 427,
-  "file": "ESP_033653_2225_all150",
-  "set": "every candidate \u2265 150 m, for a count"
  },
  {
   "scene": "ESP_036118_2120",
@@ -120,16 +100,6 @@
   "set": "sample"
  },
  {
-  "scene": "PSP_001410_2210",
-  "terrain": "Layered deposits in a crater, Utopia Planitia",
-  "lat_deg": 40.8,
-  "lon_deg": 99.5,
-  "dtm": "DTEEC_002175_2210_001410_2210_A01",
-  "n": 448,
-  "file": "PSP_001410_2210_all150",
-  "set": "every candidate \u2265 150 m, for a count"
- },
- {
   "scene": "PSP_007795_2175",
   "terrain": "Lineated valley fill, Deuteronilus Mensae",
   "lat_deg": 37.35,
@@ -138,5 +108,35 @@
   "n": 144,
   "file": "PSP_007795_2175",
   "set": "sample"
+ },
+ {
+  "scene": "ESP_016287_2205",
+  "terrain": "Lineated valley floor north of Arabia",
+  "lat_deg": 40.05,
+  "lon_deg": 15.52,
+  "dtm": "DTEED_077488_2205_016287_2205_A01",
+  "n": 484,
+  "file": "ESP_016287_2205_all150",
+  "set": "every candidate \u2265 150 m, for a count"
+ },
+ {
+  "scene": "ESP_033653_2225",
+  "terrain": "Ice-rich lobate debris apron",
+  "lat_deg": 42.09,
+  "lon_deg": 18.51,
+  "dtm": "DTEEC_033653_2225_033363_2225_A01",
+  "n": 427,
+  "file": "ESP_033653_2225_all150",
+  "set": "every candidate \u2265 150 m, for a count"
+ },
+ {
+  "scene": "PSP_001410_2210",
+  "terrain": "Layered deposits in a crater, Utopia Planitia",
+  "lat_deg": 40.8,
+  "lon_deg": 99.5,
+  "dtm": "DTEEC_002175_2210_001410_2210_A01",
+  "n": 448,
+  "file": "PSP_001410_2210_all150",
+  "set": "every candidate \u2265 150 m, for a count"
  }
 ]

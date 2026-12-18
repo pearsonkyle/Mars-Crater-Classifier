@@ -863,6 +863,10 @@ def cmd_chips(args: argparse.Namespace) -> None:
         sys.exit("--grade needs --labels (it shows the candidates people marked crater)")
     shifts = json.loads((CACHE / "shifts.json").read_text())
     done = human_labels(args.labels) if args.labels else {}
+    for path in args.exclude or []:
+        # Candidates already waiting in another label set count as seen: no item is asked twice.
+        for it in json.loads(Path(path).read_text())["items"]:
+            done.setdefault(it["id"], -9)
     rng = np.random.default_rng(args.seed)
     mosaics: dict[str, TiledTiff] = {}
     chips, items = [], []
@@ -876,6 +880,8 @@ def cmd_chips(args: argparse.Namespace) -> None:
         if not keep.size:
             continue
         marked = np.array([i for i in keep if done.get(f"CTX-{obs}:{i}") == 1], dtype=int)
+        if args.d_max is not None:
+            keep = keep[z["diameter_m"][keep] <= args.d_max]
         keep = np.array([i for i in keep if f"CTX-{obs}:{i}" not in done], dtype=int)
         order = keep[np.argsort(-p[keep])]
         if args.grade:
@@ -958,7 +964,7 @@ def cmd_chips(args: argparse.Namespace) -> None:
         sheet[r * CHIP : (r + 1) * CHIP, c * 2 * CHIP : (c + 1) * 2 * CHIP] = ch
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    stem = (
+    stem = args.stem or (
         "CTX_grade"
         if args.grade
         else "CTX_random"
@@ -985,8 +991,8 @@ def cmd_chips(args: argparse.Namespace) -> None:
             else f"CTX random {args.random:.1%} of unlabelled candidates ≥ {args.d_min:.0f} m,"
             " for completeness"
             if args.random is not None
-            else f"CTX count set: every candidate ≥ {args.d_min:.0f} m with p ≥ {args.threshold}"
-            f" and {args.tail} below per image"
+            else f"CTX, every unlabelled candidate ≥ {args.d_min:.0f} m with p ≥ {args.threshold}"
+            + (f" and {args.tail} below per image" if args.tail else ", not yet seen")
             if args.threshold is not None
             else f"CTX, candidates ≥ {args.d_min:.0f} m in and around brain coral"
         ),
@@ -1051,6 +1057,9 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("--tail", type=int, default=15, help="count set: random candidates below")
     ch.add_argument("--grade", action="store_true", help="the craters people marked, to grade")
     ch.add_argument("--random", type=float, help="random share of unlabelled candidates")
+    ch.add_argument("--d-max", type=float, help="largest diameter (m)")
+    ch.add_argument("--exclude", type=Path, nargs="*", help="label sets whose items are skipped")
+    ch.add_argument("--stem", help="file name of the set (default from the mode)")
     ch.add_argument("--out", type=Path, default=Path("web/labelsets/hirise"))
     ch.set_defaults(func=cmd_chips)
     args = ap.parse_args(argv)
