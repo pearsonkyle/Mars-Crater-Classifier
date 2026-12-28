@@ -21,6 +21,7 @@ from marscrater.chronology import HARTMANN_DAUBAR_2016, MICHAEL_2013_MARS, poiss
 from marscrater.degradation import depth_ratio_from_image
 from marscrater.detect import detect_craters
 from marscrater.evaluate import Circles, match, pr_curve
+from marscrater.features import PATCH_CELLS, PATCH_WINDOW
 from marscrater.render import Sun
 from marscrater.synth import make_scene
 
@@ -519,9 +520,29 @@ def preprocess_section() -> list[str]:
         " and the precision at high recall; the patch at 4 diameters alone beats the template"
         " features. Turning patches to the sun made every model worse: the CTX mosaic's sun"
         " azimuth is estimated per image (`estimate_sun_azimuth`), and a wrong one scrambles the"
-        " patches, so this variant is not evidence against aligning to a known sun. Not yet in"
-        " the ranking or the browser.",
+        " patches, so this variant is not evidence against aligning to a known sun.",
     ]
+    check = ROOT / "docs/validation/ctx_coral_check.json"
+    if check.exists():
+        first = json.loads(check.read_text())["pooled"]["first_look_ctx"]
+        bare = ROOT / "docs/validation/ctx_coral_check_nopatch.json"
+        was = json.loads(bare.read_text())["pooled"]["first_look_ctx"] if bare.exists() else None
+        out += [
+            "",
+            "The CTX ranking's first look and the browser's CTX model now take the patch at"
+            f" {PATCH_WINDOW:g} diameters ({PATCH_CELLS}×{PATCH_CELLS} cells,"
+            " `marscrater.features.patch_features`; the browser's port equals it to 1e-9,"
+            " `web/test/patch.test.mjs`). Held out by image,"
+            f" the first look now has ROC {first['auc']:.3f} and precision"
+            f" {first['precision_at_recall_0.8']:.2f} at 80% recall"
+            " (`docs/validation/ctx_coral_check.json`"
+            + (
+                f"; {was['auc']:.3f} and {was['precision_at_recall_0.8']:.2f} without the patch,"
+                " `rank --no-patch`, `ctx_coral_check_nopatch.json`)."
+                if was
+                else ")."
+            ),
+        ]
     return out
 
 

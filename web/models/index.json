@@ -13,12 +13,12 @@
    "held_out": {
     "labelled": 1315,
     "craters": 107,
-    "auc": 0.928,
-    "craters_in_top_50": 0.84,
-    "craters_in_top_100": 0.63,
-    "precision_at_recall_0.5": 0.743,
-    "precision_at_recall_0.8": 0.367,
-    "precision_at_recall_0.9": 0.274
+    "auc": 0.959,
+    "craters_in_top_50": 0.96,
+    "craters_in_top_100": 0.75,
+    "precision_at_recall_0.5": 0.955,
+    "precision_at_recall_0.8": 0.607,
+    "precision_at_recall_0.9": 0.332
    }
   },
   {

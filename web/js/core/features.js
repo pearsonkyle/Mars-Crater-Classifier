@@ -93,3 +93,50 @@ export function predictProba(model, x) {
   }
   return 1 / (1 + Math.exp(-raw));
 }
+
+// ---- standardized patch: the rock classifier's preprocessing (marscrater.features.patch_features)
+export const PATCH_CELLS = 16;
+export const PATCH_WINDOW = 4;
+
+export function patchFeatureNames(cells = PATCH_CELLS) {
+  const n = [];
+  for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) n.push(`patch_r${i}_c${j}`);
+  return n;
+}
+
+/** Cells × cells box means over `window` diameters around `det`, sampled bilinearly at the cell
+ *  centres and standardized as (x − mean) / (1 + std); equal to Python's patch_features. */
+export function patchFeatures(img, ny, nx, pixel, det, window = PATCH_WINDOW, cells = PATCH_CELLS) {
+  if (!(window > 0) || cells < 2 || !(pixel > 0)) throw new RangeError("need window > 0, cells >= 2, pixel > 0");
+  const side = window * det.diameter_m / pixel;
+  let k = Math.max(1, Math.trunc(side / cells));
+  if (k % 2 === 0) k += 1;
+  const h = (k - 1) / 2;
+  const t = Array.from({ length: cells }, (_, i) => (cells === 1 ? 0 : -0.5 + i / (cells - 1)) * side * (1 - 1 / cells));
+  const rmin = det.row + t[0], rmax = det.row + t[cells - 1], cmin = det.col + t[0], cmax = det.col + t[cells - 1];
+  const r0 = Math.min(Math.max(Math.floor(rmin) - 1, 0), Math.max(ny - 2, 0));
+  const c0 = Math.min(Math.max(Math.floor(cmin) - 1, 0), Math.max(nx - 2, 0));
+  const r1 = Math.max(Math.min(Math.ceil(rmax) + 2, ny), r0 + 2);
+  const c1 = Math.max(Math.min(Math.ceil(cmax) + 2, nx), c0 + 2);
+  const H = r1 - r0 + 2 * h, W = c1 - c0 + 2 * h;
+  const clamp = (v, n) => Math.min(Math.max(v, 0), n - 1);
+  const sat = new Float64Array((H + 1) * (W + 1));
+  for (let i = 0; i < H; i++) {
+    const ry = clamp(r0 - h + i, ny);
+    let run = 0;
+    for (let j = 0; j < W; j++) {
+      run += img[ry * nx + clamp(c0 - h + j, nx)];
+      sat[(i + 1) * (W + 1) + j + 1] = sat[i * (W + 1) + j + 1] + run;
+    }
+  }
+  const bh = r1 - r0, bw = c1 - c0, box = new Float64Array(bh * bw);
+  for (let i = 0; i < bh; i++) for (let j = 0; j < bw; j++) {
+    const a = (i + k) * (W + 1), b = i * (W + 1);
+    box[i * bw + j] = (sat[a + j + k] - sat[b + j + k] - sat[a + j] + sat[b + j]) / (k * k);
+  }
+  const v = [];
+  for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) v.push(sample(box, bh, bw, det.row + t[i] - r0, det.col + t[j] - c0));
+  const mean = v.reduce((s, x) => s + x, 0) / v.length;
+  const sd = Math.sqrt(v.reduce((s, x) => s + (x - mean) ** 2, 0) / v.length);
+  return v.map((x) => (x - mean) / (1 + sd));
+}

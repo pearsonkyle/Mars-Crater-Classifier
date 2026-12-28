@@ -179,6 +179,30 @@ def tiff_fixtures() -> None:
     (fx / "tiff_reference.json").write_text(json.dumps(ref))
 
 
+def patch_reference() -> dict:
+    """The standardized patch (marscrater.features.patch_features) of candidates in the middle,
+    at the edge and half off a synthetic scene, at two windows."""
+    from marscrater.detect import Detection
+    from marscrater.features import patch_features
+
+    sc = make_scene((180, 200), 2.0, Sun(55.0, 120.0), diameters_m=np.array([50.0, 80.0]), seed=9)
+    img = sc.image
+    cases = [(c.row + 0.4, c.col - 0.3, c.diameter_m) for c in sc.craters]
+    cases += [(3.0, 190.0, 40.0), (90.0, 2.5, 120.0)]
+    out = []
+    for r, c, d in cases:
+        for w in (4.0, 1.5):
+            p = patch_features(img, 2.0, Detection(r, c, d, 0.5, 5.0), w)
+            out.append({"row": r, "col": c, "diameter_m": d, "window": w, "patch": p.tolist()})
+    return {
+        "ny": img.shape[0],
+        "nx": img.shape[1],
+        "pixel_m": 2.0,
+        "image_b64": base64.b64encode(np.ascontiguousarray(img, "<f8").tobytes()).decode(),
+        "cases": out,
+    }
+
+
 def topography_reference() -> dict:
     """A synthetic DEM (the scene generator's, with a tilt) and candidates on and off its
     craters: morphometry, profile features and the measured crater (marscrater.topography)."""
@@ -233,6 +257,7 @@ def main() -> int:
     (OUT / "python_reference.json").write_text(json.dumps(chronology_reference(), indent=1))
     (OUT / "detect_reference.json").write_text(json.dumps(detect_reference()))
     (OUT / "topography_reference.json").write_text(json.dumps(topography_reference()))
+    (OUT / "patch_reference.json").write_text(json.dumps(patch_reference()))
     tiff_fixtures()
     print(f"wrote {OUT}/python_reference.json and detect_reference.json")
     return 0

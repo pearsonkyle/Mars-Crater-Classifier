@@ -504,6 +504,58 @@ def ranking_report(p: np.ndarray, y: np.ndarray) -> dict:
     }
 
 
+def ctx_window(obs: str, reg: dict, mosaics: dict) -> tuple[np.ndarray, float]:
+    """The CTX window of ``obs`` exactly as ``scene_candidates`` built it (the candidates' rows
+    and columns refer to it)."""
+    label = (CACHE / obs / "RED.LBL").read_text(errors="replace")
+    lat = [float(label_value(label, k)) for k in ("MINIMUM_LATITUDE", "MAXIMUM_LATITUDE")]
+    lon = [float(label_value(label, k)) for k in ("WESTERNMOST_LONGITUDE", "EASTERNMOST_LONGITUDE")]
+    k_lat = 180 / np.pi / 3396190.0
+    dlat = reg["shift_north_m"] * k_lat
+    dlon = reg["shift_east_m"] * k_lat / np.cos(np.radians(np.mean(lat)))
+    m = mosaics.setdefault(reg["mosaic"], open_mosaic(reg["mosaic"]))
+    img, px, _, _ = square_window(m, (lat[0] + dlat, lat[1] + dlat), (lon[0] + dlon, lon[1] + dlon))
+    return img.astype(float), px
+
+
+def _patches(img: np.ndarray, px: float, z: dict) -> np.ndarray:
+    from marscrater.detect import Detection
+    from marscrater.features import patch_features
+
+    return np.array(
+        [
+            patch_features(img, px, Detection(float(r), float(c), float(d), 0.0, 0.0))
+            for r, c, d in zip(z["row"], z["col"], z["diameter_m"], strict=True)
+        ]
+    ).reshape(len(z["row"]), -1)
+
+
+def scene_patches(obs: str, z: dict, mosaics: dict) -> np.ndarray:
+    """Standardized patches (marscrater.features.patch_features) of every candidate of a CTX
+    survey image; cached in patch.npy."""
+    path = CACHE / obs / "patch.npy"
+    if path.exists():
+        return np.load(path)
+    shifts = json.loads((CACHE / "shifts.json").read_text())
+    img, px = ctx_window(obs, shifts[obs], mosaics)
+    out = _patches(img, px, z)
+    np.save(path, out)
+    return out
+
+
+def catalogue_patches(f: Path, z: dict, catalogue: Path = Path("data/cache/mcc")) -> np.ndarray:
+    """The same for a tile of the CTX crater catalogue (Francis et al. 2020)."""
+    from ctx_benchmark import PIXEL_M, read_tile
+
+    path = f.with_suffix(".patch.npy")
+    if path.exists():
+        return np.load(path)
+    img, _ = read_tile(catalogue / "data" / "tifs" / f"{f.stem}.tif")
+    out = _patches(img, PIXEL_M, z)
+    np.save(path, out)
+    return out
+
+
 def cmd_rank(args: argparse.Namespace) -> None:
     """Crater probability of every CTX candidate, in two looks.
 
@@ -525,14 +577,26 @@ def cmd_rank(args: argparse.Namespace) -> None:
     x0, y0 = [], []
     for f in train:
         with np.load(f) as z:
-            x0.append(z["features"])
-            y0.append((z["match_clustered"] >= 0).astype(int))
+            zz = {k: z[k] for k in z.files}
+        x = zz["features"]
+        if args.patch:
+            x = np.hstack([x, catalogue_patches(f, zz)])
+        x0.append(x)
+        y0.append((zz["match_clustered"] >= 0).astype(int))
     x0, y0 = np.concatenate(x0), np.concatenate(y0)
     human = human_labels(args.labels) if args.labels else {}
     scenes = {}
+    mosaics: dict = {}
     for f in sorted(CACHE.glob("*/candidates.npz")):
         with np.load(f) as z:
-            scenes[f.parent.name] = {k: z[k] for k in z.files}
+            sc = {k: z[k] for k in z.files}
+        if len(sc["row"]):
+            sc["first"] = (
+                np.hstack([sc["features"], scene_patches(f.parent.name, sc, mosaics)])
+                if args.patch
+                else sc["features"]
+            )
+        scenes[f.parent.name] = sc
     people: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for key, lab in human.items():
         if not key.startswith("CTX-") or lab < 0:
@@ -548,7 +612,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
         xs, ys, ws = [x0], [y0], [np.ones(len(y0))]
         for o, (idx, y) in people.items():
             if o != leave_out:
-                xs.append(scenes[o]["features"][idx])
+                xs.append(scenes[o]["first"][idx])
                 ys.append(y)
                 ws.append(np.full(len(y), 5.0))
         clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, random_state=0)
@@ -558,7 +622,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
     p1 = {}
     for obs, sc in scenes.items():
         clf = first_model(obs) if obs in people else full
-        p1[obs] = clf.predict_proba(sc["features"])[:, 1] if len(sc["features"]) else np.zeros(0)
+        p1[obs] = clf.predict_proba(sc["first"])[:, 1] if len(sc["row"]) else np.zeros(0)
 
     # Second look: candidates that can enter a count, above the floor or labelled.
     looked: dict[str, np.ndarray] = {}
@@ -628,8 +692,9 @@ def cmd_rank(args: argparse.Namespace) -> None:
             k = looked[obs]
             p3[k] = clf3.predict_proba(x3[obs])[:, 1]
             pm[k] = 1 / (1 + np.exp(-(_logit(p[k]) + _logit(p3[k]) - _logit(prior3))))
-        np.save(CACHE / obs / "p_ctx.npy", p1[obs])
-        np.save(CACHE / obs / "p.npy", p)
+        if args.patch:  # --no-patch is the comparison run: it leaves the ranking alone
+            np.save(CACHE / obs / "p_ctx.npy", p1[obs])
+            np.save(CACHE / obs / "p.npy", p)
         if obs in people:
             idx, y = people[obs]
             pooled["first"].append(p1[obs][idx])
@@ -640,7 +705,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
             pooled["image"].append(np.full(len(idx), obs))
             pooled["idx"].append(idx)
             pooled["y"].append(y)
-            pooled["catalogue"].append(clf_cat.predict_proba(sc["features"][idx])[:, 1])
+            pooled["catalogue"].append(clf_cat.predict_proba(sc["first"][idx])[:, 1])
             report["images"][obs] = {"labelled": int(len(y)), "craters": int(y.sum())}
     if people:
         pl = {k: np.concatenate(v) for k, v in pooled.items()}
@@ -679,8 +744,11 @@ def cmd_rank(args: argparse.Namespace) -> None:
             "low_probability_tail": tail,
             "calibration": calib,
         }
-        out = Path("docs/validation/ctx_coral_check.json")
-        out.write_text(json.dumps(report, indent=1))
+        name = "ctx_coral_check" if args.patch else "ctx_coral_check_nopatch"
+        Path(f"docs/validation/{name}.json").write_text(json.dumps(report, indent=1))
+        if not args.patch:
+            print(json.dumps(report["pooled"], indent=1))
+            return
         # Held-out scores of every labelled candidate, for the comparison figure.
         cols = ["catalogue", "first", "second", "both", "mesa", "with_mesa"]
         with Path("docs/validation/ctx_coral_scores.csv").open("w") as fh:
@@ -1227,6 +1295,12 @@ def main(argv: list[str] | None = None) -> int:
     rk.add_argument("--labels", type=Path, nargs="*", help="label CSVs (CTX- ids are used)")
     rk.add_argument("--floor", type=float, default=0.02, help="second look from this first-look p")
     rk.add_argument("--d-min", type=float, default=50.0)
+    rk.add_argument(
+        "--patch",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="add the standardized patch (features.patch_features) to the first look",
+    )
     rk.add_argument(
         "--mesa",
         action=argparse.BooleanOptionalAction,

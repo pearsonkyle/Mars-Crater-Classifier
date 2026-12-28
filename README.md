@@ -23,8 +23,12 @@ The browser runs a port of this package, tested against it to 1e-6. Locally:
 | ![](docs/figures/ctx_counts.png) | ![](docs/figures/hirise_example.png) |
 | Counts corrected for completeness are right on average but scatter by a factor 1.7 per 25 km tile. | On HiRISE brain coral it is not ready: the template stage marks cells as craters and the CTX classifier does not carry over. Stereo DTMs of eight scenes label craters on smooth ground but are fooled by brain coral cells, so HiRISE needs labels by people: the Analyze page's Label HiRISE tab collects them. |
 
-| ![](docs/figures/model_comparison.png) | |
-| Every classifier on people's labels, each image held out: on CTX the HiRISE browse as a second look lifts precision (MESA's 18 m DEM does not); on HiRISE the stereo DTM does. | |
+| ![](docs/figures/model_comparison.png) | ![](docs/figures/small_craters_latitude.png) |
+| Every classifier on people's labels, each image held out: on CTX a standardized image patch (as in the rock classifier) and the HiRISE browse as a second look lift precision (MESA's 18 m DEM does not); on HiRISE the stereo DTM does. | Marked craters per km² by site and latitude, by size. Fewer 50–70 m craters north of about 40°N, none at 70 m and up: provisional, at the size limit and with the two sides labelled in different rounds. |
+
+Brain coral, from every crater people marked on 101.7 km² of CTX, 70–130 m: about 30 Ma (22–41 Ma),
+an upper limit until the craters are graded (Morgan et al.: 23 Ma for fresh + partly degraded).
+What is measured and what is provisional, with every command: the site's Methods page, Reproduce tab.
 
 ## How it works
 
@@ -54,10 +58,8 @@ pytest tests/ -v
 node --test web/test/*.test.mjs
 ```
 
-Figures and tables: `scripts/ctx_benchmark.py` (candidates, train, humans, export),
-`scripts/hirise_dtm_check.py`, `scripts/fetch_hirise.py` and `scripts/hirise_labels.py`
-(candidates, summary, chips, train), `scripts/ctx_coral.py rank` and `scripts/export_models.py`,
-then `scripts/make_figures.py` and `scripts/make_validation.py`.
+Figures and tables: every step, its command, what it writes and how long it takes are on the
+Methods page's Reproduce tab (`web/methods/index.html`).
 
 ```python
 from marscrater.detect import detect_craters

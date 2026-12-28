@@ -97,3 +97,52 @@ def candidate_features(image: FloatArray, pixel_m: float, sun: Sun, det: Detecti
     cross = np.roll(inner, q, axis=1)
     out.append(float(np.nanmean(cross[:, :half]) - np.nanmean(cross[:, half:])))
     return np.array(out, dtype=float)
+
+
+# ---- standardized patch: the rock classifier's preprocessing --------------------------------
+
+PATCH_CELLS = 16  # cells across a patch
+PATCH_WINDOW = 4.0  # patch side in crater diameters (scripts/preprocess_check.py, VALIDATION 6g)
+
+
+def patch_feature_names(cells: int = PATCH_CELLS) -> list[str]:
+    return [f"patch_r{i}_c{j}" for i in range(cells) for j in range(cells)]
+
+
+def patch_features(
+    image: FloatArray,
+    pixel_m: float,
+    det: Detection,
+    window: float = PATCH_WINDOW,
+    cells: int = PATCH_CELLS,
+) -> FloatArray:
+    """A square of ``window`` crater diameters around ``det`` as ``cells`` x ``cells`` values,
+    standardized as the rock classifier does (Mars-Rock-Detector trainer.py): subtract the patch
+    mean, divide by 1 + its standard deviation.
+
+    Each cell is the image's mean over a box of about one cell (an odd number of pixels, at
+    least one; the box shrinks at the image edge to the pixels it covers), read by bilinear
+    interpolation at the cell's centre, so the patch does not alias when a cell spans many
+    pixels and does not depend on the pixel scale."""
+    if window <= 0 or cells < 2 or pixel_m <= 0:
+        raise ValueError("need window > 0, cells >= 2 and pixel_m > 0")
+    ny, nx = image.shape
+    side = window * det.diameter_m / pixel_m
+    k = max(1, int(side / cells))
+    k += 1 - k % 2
+    h = k // 2
+    t = np.linspace(-0.5, 0.5, cells) * side * (1 - 1 / cells)
+    rows, cols = np.meshgrid(det.row + t, det.col + t, indexing="ij")
+    # Box means on the crop the samples need; past the image edge the edge pixel repeats
+    # (scipy's "nearest").
+    r0 = min(max(int(np.floor(rows.min())) - 1, 0), max(ny - 2, 0))
+    c0 = min(max(int(np.floor(cols.min())) - 1, 0), max(nx - 2, 0))
+    r1 = max(min(int(np.ceil(rows.max())) + 2, ny), r0 + 2)
+    c1 = max(min(int(np.ceil(cols.max())) + 2, nx), c0 + 2)
+    ry = np.clip(np.arange(r0 - h, r1 + h), 0, ny - 1)
+    rx = np.clip(np.arange(c0 - h, c1 + h), 0, nx - 1)
+    sat = np.zeros((ry.size + 1, rx.size + 1))
+    sat[1:, 1:] = np.cumsum(np.cumsum(image[np.ix_(ry, rx)], 0), 1)
+    box = (sat[k:, k:] - sat[:-k, k:] - sat[k:, :-k] + sat[:-k, :-k]) / (k * k)
+    v = _sample(box, rows - r0, cols - c0)
+    return ((v - v.mean()) / (1.0 + v.std())).ravel()

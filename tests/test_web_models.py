@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from marscrater.features import feature_names
+from marscrater.features import feature_names, patch_feature_names
 from marscrater.topography import profile_feature_names
 
 MODELS = Path(__file__).resolve().parents[1] / "web" / "models"
@@ -21,7 +21,12 @@ def test_every_model_file_matches_its_inputs() -> None:
     n_dem = 7 + len(profile_feature_names()) + 1  # morphometry, scale-free profile, depth / D
     for m in _manifest()["models"]:
         model = json.loads((MODELS / m["file"]).read_text())
-        assert len(model["features"]) == n_image + (n_dem if m["dem"] else 0), m["id"]
+        n_patch = 0
+        if "patch" in model:
+            names = patch_feature_names(model["patch"]["cells"])
+            assert model["features"][n_image : n_image + len(names)] == names, m["id"]
+            n_patch = len(names)
+        assert len(model["features"]) == n_image + n_patch + (n_dem if m["dem"] else 0), m["id"]
         assert model["features"][:n_image] == feature_names(), m["id"]
         assert m["held_out"]["labelled"] > m["held_out"]["craters"] > 0, m["id"]
 

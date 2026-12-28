@@ -1,6 +1,6 @@
 # Validation
 
-marscrater 0.6.0, written by `scripts/make_validation.py` on 2026-12-18. Do not edit by hand.
+marscrater 0.7.0, written by `scripts/make_validation.py` on 2026-12-28. Do not edit by hand.
 
 ## 1. Crater retention ages (chronology, production function, Poisson ages)
 
@@ -178,12 +178,12 @@ Pooled over 15 images, each scored by models that never saw its labels (1315 lab
 
 | Model | ROC area | Craters in top 50 | Top 100 | Precision at 50 % / 80 % / 90 % of craters |
 |---|---|---|---|---|
-| CTX catalogue only (Francis et al. 2020) | 0.859 | 66% | 48% | 0.39 / 0.20 / 0.14 |
-| First look: CTX, catalogue + people's labels of the other images | 0.928 | 84% | 63% | 0.74 / 0.37 / 0.27 |
+| CTX catalogue only (Francis et al. 2020) | 0.888 | 70% | 53% | 0.53 / 0.29 / 0.20 |
+| First look: CTX, catalogue + people's labels of the other images | 0.959 | 96% | 75% | 0.95 / 0.61 / 0.33 |
 | Second look alone: HiRISE browse, people's labels | 0.861 | 76% | 53% | 0.53 / 0.24 / 0.12 |
-| Both looks (log odds added) | 0.936 | 94% | 71% | 0.91 / 0.43 / 0.28 |
+| Both looks (log odds added) | 0.956 | 94% | 73% | 0.92 / 0.59 / 0.39 |
 
-The second look measures the same features in the image's HiRISE browse (about 3.7 m/pixel, the RDR label's sun), at the place near the registered position (within 20 m or D/5) where the crater templates correlate best (`recentre`, tested on a synthetic crater moved 16–20 m off). It is computed for candidates with a first-look p ≥ 0.02 and every labelled one. Below the threshold: p<0.02: 13 craters among 1020 labelled; p<0.05: 19 craters among 1096 labelled; p<0.1: 25 craters among 1145 labelled. Share of craters by combined p: 0-0.05: 2% of 1096 (mean p 0.005), 0.05-0.2: 15% of 81 (mean p 0.1), 0.2-0.5: 14% of 42 (mean p 0.332), 0.5-0.8: 38% of 26 (mean p 0.669), 0.8-1: 86% of 70 (mean p 0.955). The labelled candidates were chosen by earlier rankings, so these numbers describe the ranking on the kind of candidate people are shown, not on all candidates.
+The second look measures the same features in the image's HiRISE browse (about 3.7 m/pixel, the RDR label's sun), at the place near the registered position (within 20 m or D/5) where the crater templates correlate best (`recentre`, tested on a synthetic crater moved 16–20 m off). It is computed for candidates with a first-look p ≥ 0.02 and every labelled one. Below the threshold: p<0.02: 12 craters among 1082 labelled; p<0.05: 15 craters among 1141 labelled; p<0.1: 25 craters among 1177 labelled. Share of craters by combined p: 0-0.05: 1% of 1141 (mean p 0.003), 0.05-0.2: 28% of 67 (mean p 0.103), 0.2-0.5: 32% of 31 (mean p 0.308), 0.5-0.8: 57% of 21 (mean p 0.646), 0.8-1: 93% of 55 (mean p 0.968). The labelled candidates were chosen by earlier rankings, so these numbers describe the ranking on the kind of candidate people are shown, not on all candidates.
 
 ### 6d. Crater counts on brain coral from CTX, against Morgan et al. (2025)
 
@@ -206,7 +206,7 @@ Craters people marked on CTX (one per crater, ≥ 50 m) on 101.7 km² of brain c
 | LVF | fresh+partial (all marked) | 100–500 | 147 / 1527 = 0.096, 75.0 ± 6.0 | 5 (0.049/km²), 43.5 (27.8–64.4) | 30, 94.6 |
 | LVF | all | 100–500 | 461 / 1527 = 0.302, 235.0 ± 11.0 | 5 (0.049/km²), 43.5 (27.8–64.4) | 30, 94.6 |
 
-Completeness: 0 craters among 222 unlabelled candidates drawn at random and labelled since (share under 1.34% at 95 %), so at most 76 craters are missed among the 5683 unlabelled candidates on brain coral and 177 around it. Not measured: craters the detector never proposed (no complete independent count).
+Completeness: 0 craters among 222 unlabelled candidates drawn at random and labelled since (share under 1.34% at 95 %), so at most 76 craters are missed among the 5678 unlabelled candidates on brain coral and 177 around it. Not measured: craters the detector never proposed (no complete independent count).
 
 By latitude, every marked crater (graded or not), sites split at 41° N. The two bands are also two places (Deuteronilus near 22–25° E, Protonilus near 46–50° E), so latitude and place are not separated. p: exact binomial chance of a north/south split at least this uneven if both bands had the same density.
 
@@ -291,7 +291,9 @@ On the CTX benchmark (Francis et al. 2020, six annotators, held out by tile) the
 | patch_std_sun_w2 | 0.652 | 32% | 0.16 | 0.09 |
 | patch_std_sun_w1.5 | 0.580 | 26% | 0.10 | 0.08 |
 
-Standardized patches of 3–4 diameters, added to the template features, lift the ROC area and the precision at high recall; the patch at 4 diameters alone beats the template features. Turning patches to the sun made every model worse: the CTX mosaic's sun azimuth is estimated per image (`estimate_sun_azimuth`), and a wrong one scrambles the patches, so this variant is not evidence against aligning to a known sun. Not yet in the ranking or the browser.
+Standardized patches of 3–4 diameters, added to the template features, lift the ROC area and the precision at high recall; the patch at 4 diameters alone beats the template features. Turning patches to the sun made every model worse: the CTX mosaic's sun azimuth is estimated per image (`estimate_sun_azimuth`), and a wrong one scrambles the patches, so this variant is not evidence against aligning to a known sun.
+
+The CTX ranking's first look and the browser's CTX model now take the patch at 4 diameters (16×16 cells, `marscrater.features.patch_features`; the browser's port equals it to 1e-9, `web/test/patch.test.mjs`). Held out by image, the first look now has ROC 0.959 and precision 0.61 at 80% recall (`docs/validation/ctx_coral_check.json`; 0.928 and 0.37 without the patch, `rank --no-patch`, `ctx_coral_check_nopatch.json`).
 
 ## 7. Degradation (image-based d/D) on synthetic craters
 

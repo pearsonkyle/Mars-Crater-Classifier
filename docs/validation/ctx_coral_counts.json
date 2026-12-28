@@ -361,12 +361,12 @@
   "share": 0.0,
   "share_95_upper": 0.0134,
   "unlabelled_candidates": {
-   "brain_coral": 5683,
-   "around": 13227
+   "brain_coral": 5678,
+   "around": 13219
   },
   "missed_craters_95_upper": {
-   "brain_coral": 76.2,
-   "around": 177.3
+   "brain_coral": 76.1,
+   "around": 177.2
   },
   "not_measured": "craters the detector never proposed (no complete independent count)"
  },

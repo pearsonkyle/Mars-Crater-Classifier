@@ -17,6 +17,7 @@
     <button data-tab="methods" role="tab">Methods</button>
     <button data-tab="validation" role="tab">Validation</button>
     <button data-tab="training" role="tab">Training</button>
+    <button data-tab="reproduce" role="tab">Reproduce</button>
     <button data-tab="references" role="tab">References</button>
     <button data-tab="cite" role="tab">How to cite</button>
   </div>
@@ -117,19 +118,67 @@
     <div id="train-completeness"></div>
     <h2>Per tile, leaving it out</h2>
     <div id="train-tiles"></div>
-    <h2>Reproduce</h2>
-    <pre class="mono small">git clone --depth 1 https://github.com/aliFrancis/mars-crater-catalogue data/cache/mcc
-pip install -e ".[dev]" scikit-learn
-python scripts/ctx_benchmark.py candidates data/cache/mcc --workers 4   # stage 1 + features, about 30 min
-python scripts/ctx_benchmark.py train data/cache/mcc                   # leave one tile out, completeness
-python scripts/ctx_benchmark.py humans data/cache/mcc                  # annotators against the expert
-python scripts/ctx_benchmark.py export                                 # web/models/ctx_stage2.json
-python scripts/export_models.py                                       # web/models/{ctx_image,hirise_image,hirise_image_dtm,index}.json
-python scripts/make_figures.py && python scripts/make_validation.py</pre>
+    <p class="hint">Every command that makes these numbers is on the Reproduce tab.</p>
     <h2>Adding your labels</h2>
     <p>The Analyze page's review step writes a CSV of your decisions (crater or not, grade, drawn craters) with the image's
       scale and sun. Those files, with their images, are the HiRISE training set this classifier still lacks; send them
       with the image's product ID (an issue or pull request on the repository) to have them included and credited.</p>
+  </section>
+
+  <section id="tab-reproduce" hidden>
+    <h2>What the crater counts say, and how sure</h2>
+    <table>
+      <thead><tr><th>Result</th><th>Status</th><th>What would change it</th></tr></thead>
+      <tbody>
+        <tr><td>Brain coral, every crater a person marked, 70–130 m: about 30 Ma (22–41 Ma, 16–84%), on 101.7 km² of CTX.
+          Morgan et al. (2025): fresh + partly degraded craters on lobate debris aprons, 23 Ma.</td>
+          <td>An upper limit for fresh + partly degraded craters: nobody has graded the marked craters yet, so heavily degraded ones are counted too.</td>
+          <td>Grades on the <code>CTX_grade</code> set (104 craters).</td></tr>
+        <tr><td>Brain coral, fresh craters 50–105 m: Morgan's 3.3 Ma not yet tested.</td>
+          <td>Not measured (no graded craters).</td><td><code>CTX_grade</code>.</td></tr>
+        <tr><td>Fewer 50–105 m craters north of 41°N (brain coral 3 of 28, p = 0.014; surrounding ground 12 of 39); no difference at 70 m and up.</td>
+          <td>Provisional. It sits at the size limit of CTX (50–70 m), and the south and north were labelled in different rounds.</td>
+          <td><code>CTX_recheck</code> (116 earlier decisions, shown again blind), then the <code>BR_33N</code>–<code>BR_46N</code> sets.</td></tr>
+        <tr><td>How many craters the ranking misses below 5% probability: none in 222 random candidates (at most 1.3%).</td>
+          <td>Measured, held out.</td><td><code>CTX_random</code> (the rest of its 282).</td></tr>
+      </tbody>
+    </table>
+    <p class="hint">Sizes we can count: about 50 m on CTX (5 m/pixel, 10 pixels across) and on HiRISE browse images, about 20 m on
+      full HiRISE. Smaller craters, and rocks under about 1 m, are not counted at all; a difference that appears only at the
+      smallest size counted is the first to suspect (Validation, section 6f of <code>docs/VALIDATION.md</code>).</p>
+
+    <h2>Commands, in order</h2>
+    <p>Python 3.11+, <code>pip install -e ".[dev]" scikit-learn matplotlib</code>. Downloads come from PDS, USGS and Zenodo;
+      each script states what it fetches and caches it under <code>data/cache/</code>. Every number below is held out: by tile,
+      by image or by scene, as named.</p>
+    <table>
+      <thead><tr><th>Step</th><th>Command</th><th>Writes</th><th>Time</th></tr></thead>
+      <tbody>
+        <tr><td>CTX training data (Francis et al. 2020)</td><td><code>git clone --depth 1 https://github.com/aliFrancis/mars-crater-catalogue data/cache/mcc</code><br>
+          <code>python scripts/ctx_benchmark.py candidates data/cache/mcc --workers 4</code></td><td><code>data/cache/ctx_candidates/</code></td><td>30 min</td></tr>
+        <tr><td>Detector on CTX, leave one tile out; annotators against the expert</td><td><code>python scripts/ctx_benchmark.py train data/cache/mcc</code><br>
+          <code>python scripts/ctx_benchmark.py humans data/cache/mcc</code></td><td><code>docs/validation/ctx_*.json</code></td><td>5 min</td></tr>
+        <tr><td>HiRISE scenes with stereo DTMs; d/D against the DTM</td><td><code>python scripts/fetch_hirise.py &lt;DTM id&gt;</code><br>
+          <code>python scripts/hirise_dtm_check.py data/hirise/&lt;obs&gt;</code></td><td><code>docs/validation/hirise/</code></td><td>10 min a scene</td></tr>
+        <tr><td>HiRISE candidates, people's labels, models with and without the DTM (scene held out)</td><td><code>python scripts/hirise_labels.py candidates</code>, <code>dtmfeatures</code>,
+          <code>rank --labels data/reference/hirise_labels/*.csv</code></td><td><code>docs/validation/hirise_people_check.json</code></td><td>20 min</td></tr>
+        <tr><td>Brain coral images on CTX: register to the Murray Lab mosaic, candidates</td><td><code>python scripts/ctx_coral.py register</code><br>
+          <code>python scripts/ctx_coral.py candidates --workers 4</code></td><td><code>data/cache/ctx_coral/</code></td><td>2 h</td></tr>
+        <tr><td>CTX ranking: catalogue + people's labels, with the standardized patch, image held out</td><td><code>python scripts/ctx_coral.py rank --labels data/reference/ctx_labels/*.csv</code><br>
+          the same with <code>--no-patch</code> for the comparison</td><td><code>docs/validation/ctx_coral_check.json</code>, <code>ctx_coral_check_nopatch.json</code></td><td>5 min each</td></tr>
+        <tr><td>Patch size and preprocessing experiment</td><td><code>OMP_NUM_THREADS=1 python scripts/preprocess_check.py</code></td><td><code>docs/validation/preprocess_check.json</code></td><td>40 min</td></tr>
+        <tr><td>Open datasets (HiRISE landmarks v3.2, DoMars16k)</td><td><code>python scripts/open_sets.py features --workers 4</code>, <code>evaluate</code></td><td><code>docs/validation/open_sets_check.json</code></td><td>20 min</td></tr>
+        <tr><td>Counts, ages against Morgan et al. Table 1, by latitude</td><td><code>python scripts/ctx_coral.py count --labels data/reference/ctx_labels/*.csv</code></td><td><code>docs/validation/ctx_coral_counts.json</code></td><td>2 min</td></tr>
+        <tr><td>HiRISE browse survey, 30–50°N (label sets by latitude)</td><td><code>python scripts/browse_survey.py candidates</code>, <code>rank</code>, <code>chips</code></td><td><code>web/labelsets/hirise/BR_*</code></td><td>1 h</td></tr>
+        <tr><td>Label sets for the Label tab</td><td><code>python scripts/ctx_coral.py chips …</code>, <code>python scripts/hirise_labels.py chips …</code></td><td><code>web/labelsets/hirise/</code></td><td>minutes</td></tr>
+        <tr><td>Browser models and the browser port's references</td><td><code>python scripts/export_models.py</code><br><code>python scripts/make_web_reference.py</code>; <code>node --test web/test/*.test.mjs</code></td><td><code>web/models/</code>, <code>web/test/*_reference.json</code></td><td>5 min</td></tr>
+        <tr><td>Figures and the validation report</td><td><code>python scripts/make_figures.py</code><br><code>python scripts/make_validation.py</code></td><td><code>docs/figures/</code>, <code>docs/VALIDATION.md</code></td><td>2 min</td></tr>
+        <tr><td>Tests and the site</td><td><code>pytest tests/ -v</code><br><code>python scripts/build_site.py &amp;&amp; python -m http.server -d _site 8000</code></td><td><code>_site/</code></td><td>2 min</td></tr>
+      </tbody>
+    </table>
+    <p>People's labels are in <code>data/reference/</code> (anonymous; one file per round, as exported from the Label tab). The
+      freeze–thaw history in the latitude figure is copied, with its commit, from the climate repository
+      (<code>data/reference/freeze_thaw_history.csv</code>).</p>
   </section>
 
   <section id="tab-references" hidden>
@@ -141,6 +190,7 @@ python scripts/make_figures.py && python scripts/make_validation.py</pre>
       <li>Lagain, A., Benedix, G. K., Servis, K., Baratoux, D., Doucet, L. S., Rajšić, A., Devillepoix, H. A. R., Bland, P. A., Towner, M. C., Sansom, E. K. &amp; Miljković, K. (2021), The Tharsis mantle source of depleted shergottites revealed by 90 million impact craters, Nature Communications 12, 6352. Its CTX crater database is not public and was not compared.</li>
       <li>Hartmann, W. K. (2005), Martian cratering 8: Isochron refinement and the chronology of Mars, Icarus 174, 294–320.</li>
       <li>Hartmann, W. K. &amp; Daubar, I. J. (2016), Martian cratering 11: Utilizing decameter scale crater populations to study Martian history, Meteoritics &amp; Planetary Science 52, 493–510.</li>
+      <li>Laskar, J., Correia, A. C. M., Gastineau, M., Joutel, F., Levrard, B. &amp; Robutel, P. (2004), Long term evolution and chaotic diffusion of the insolation quantities of Mars, Icarus 170, 343–364. The obliquity history behind the freeze–thaw curve of the latitude figure.</li>
       <li>McEwen, A. S. et al. (2007), Mars Reconnaissance Orbiter's High Resolution Imaging Science Experiment (HiRISE), JGR 112, E05S02.</li>
       <li>Melosh, H. J. (1989), Impact Cratering: A Geologic Process, Oxford University Press.</li>
       <li>Michael, G. G. (2013), Planetary surface dating from crater size–frequency distribution measurements: multiple resurfacing episodes and differential isochron fitting, Icarus 226, 885–890.</li>

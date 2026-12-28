@@ -1,7 +1,7 @@
 // Module worker of the detection pool: holds one image and runs pieces of the detector on it.
 import { makeSun } from "../core/crater.js";
 import { detectionPass, refineDetection } from "../core/detect.js";
-import { candidateFeatures, featureNames, predictProba } from "../core/features.js";
+import { candidateFeatures, featureNames, patchFeatures, predictProba } from "../core/features.js";
 import { dtmInputs } from "../core/topography.js";
 
 let img = null, dem = null, ny = 0, nx = 0, pixel = 1, sun = null, model = null;
@@ -26,8 +26,15 @@ self.onmessage = (ev) => {
     } else if (m.cmd === "score") {
       const out = m.dets.map((d) => {
         let f = candidateFeatures(img, ny, nx, pixel, sun, d);
-        // A model with topography takes the DEM's inputs after the image features (on the image grid).
-        if (model && model.features.length > N_IMAGE) {
+        // A model with the standardized patch takes it next (features.patchFeatures).
+        let n = N_IMAGE;
+        if (model?.patch) {
+          const p = patchFeatures(img, ny, nx, pixel, d, model.patch.window_diameters, model.patch.cells);
+          f = f.concat(Array.from(p));
+          n += p.length;
+        }
+        // A model with topography takes the DEM's inputs after those (on the image grid).
+        if (model && model.features.length > n) {
           if (!dem) throw new Error("this model needs a DEM");
           f = f.concat(dtmInputs(dem, ny, nx, pixel, d));
         }

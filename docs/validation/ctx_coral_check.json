@@ -67,20 +67,20 @@
   "labelled": 1315,
   "craters": 107,
   "catalogue_only": {
-   "auc": 0.859,
-   "craters_in_top_50": 0.66,
-   "craters_in_top_100": 0.48,
-   "precision_at_recall_0.5": 0.391,
-   "precision_at_recall_0.8": 0.199,
-   "precision_at_recall_0.9": 0.145
+   "auc": 0.888,
+   "craters_in_top_50": 0.7,
+   "craters_in_top_100": 0.53,
+   "precision_at_recall_0.5": 0.53,
+   "precision_at_recall_0.8": 0.287,
+   "precision_at_recall_0.9": 0.203
   },
   "first_look_ctx": {
-   "auc": 0.928,
-   "craters_in_top_50": 0.84,
-   "craters_in_top_100": 0.63,
-   "precision_at_recall_0.5": 0.743,
-   "precision_at_recall_0.8": 0.367,
-   "precision_at_recall_0.9": 0.274
+   "auc": 0.959,
+   "craters_in_top_50": 0.96,
+   "craters_in_top_100": 0.75,
+   "precision_at_recall_0.5": 0.955,
+   "precision_at_recall_0.8": 0.607,
+   "precision_at_recall_0.9": 0.332
   },
   "second_look_browse": {
    "auc": 0.861,
@@ -91,12 +91,12 @@
    "precision_at_recall_0.9": 0.119
   },
   "both_looks": {
-   "auc": 0.936,
+   "auc": 0.956,
    "craters_in_top_50": 0.94,
-   "craters_in_top_100": 0.71,
-   "precision_at_recall_0.5": 0.907,
-   "precision_at_recall_0.8": 0.43,
-   "precision_at_recall_0.9": 0.282
+   "craters_in_top_100": 0.73,
+   "precision_at_recall_0.5": 0.922,
+   "precision_at_recall_0.8": 0.586,
+   "precision_at_recall_0.9": 0.385
   },
   "mesa_alone": {
    "auc": 0.548,
@@ -107,57 +107,57 @@
    "precision_at_recall_0.9": 0.09
   },
   "both_looks_and_mesa": {
-   "auc": 0.927,
-   "craters_in_top_50": 0.96,
+   "auc": 0.946,
+   "craters_in_top_50": 0.92,
    "craters_in_top_100": 0.69,
-   "precision_at_recall_0.5": 0.863,
-   "precision_at_recall_0.8": 0.437,
-   "precision_at_recall_0.9": 0.229
+   "precision_at_recall_0.5": 0.849,
+   "precision_at_recall_0.8": 0.528,
+   "precision_at_recall_0.9": 0.398
   },
   "low_probability_tail": {
    "p<0.02": {
-    "labelled": 1020,
-    "craters": 13
+    "labelled": 1082,
+    "craters": 12
    },
    "p<0.05": {
-    "labelled": 1096,
-    "craters": 19
+    "labelled": 1141,
+    "craters": 15
    },
    "p<0.1": {
-    "labelled": 1145,
+    "labelled": 1177,
     "craters": 25
    }
   },
   "calibration": [
    {
     "p": "0-0.05",
-    "labelled": 1096,
-    "mean_p": 0.005,
-    "share_craters": 0.017
+    "labelled": 1141,
+    "mean_p": 0.003,
+    "share_craters": 0.013
    },
    {
     "p": "0.05-0.2",
-    "labelled": 81,
-    "mean_p": 0.1,
-    "share_craters": 0.148
+    "labelled": 67,
+    "mean_p": 0.103,
+    "share_craters": 0.284
    },
    {
     "p": "0.2-0.5",
-    "labelled": 42,
-    "mean_p": 0.332,
-    "share_craters": 0.143
+    "labelled": 31,
+    "mean_p": 0.308,
+    "share_craters": 0.323
    },
    {
     "p": "0.5-0.8",
-    "labelled": 26,
-    "mean_p": 0.669,
-    "share_craters": 0.385
+    "labelled": 21,
+    "mean_p": 0.646,
+    "share_craters": 0.571
    },
    {
     "p": "0.8-1",
-    "labelled": 70,
-    "mean_p": 0.955,
-    "share_craters": 0.857
+    "labelled": 55,
+    "mean_p": 0.968,
+    "share_craters": 0.927
    }
   ]
  }

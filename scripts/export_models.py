@@ -50,29 +50,36 @@ def _held_out(path: Path, column: str) -> dict | None:
 
 def ctx_model() -> tuple[dict, dict]:
     from ctx_benchmark import export_hgb
-    from ctx_coral import CACHE
+    from ctx_coral import CACHE, catalogue_patches, scene_patches
     from hirise_labels import human_labels
 
-    from marscrater.features import feature_names
+    from marscrater.features import PATCH_CELLS, PATCH_WINDOW, feature_names, patch_feature_names
 
     x0, y0 = [], []
     for f in sorted(Path("data/cache/ctx_candidates").glob("*.npz")):
         with np.load(f) as z:
-            x0.append(z["features"])
-            y0.append((z["match_clustered"] >= 0).astype(int))
+            zz = {k: z[k] for k in z.files}
+        x0.append(np.hstack([zz["features"], catalogue_patches(f, zz)]))
+        y0.append((zz["match_clustered"] >= 0).astype(int))
     human = human_labels(sorted(Path("data/reference/ctx_labels").glob("*.csv")))
     xp, yp = [], []
+    mosaics: dict = {}
     for f in sorted(CACHE.glob("*/candidates.npz")):
         o = f.parent.name
+        keys = [k for k, v in human.items() if k.startswith(f"CTX-{o}:") and v >= 0]
+        if not keys:
+            continue
         with np.load(f) as z:
-            for k, v in human.items():
-                if k.startswith(f"CTX-{o}:") and v >= 0:
-                    xp.append(z["features"][int(k.split(":")[1])])
-                    yp.append(v)
+            zz = {k: z[k] for k in z.files}
+        first = np.hstack([zz["features"], scene_patches(o, zz, mosaics)])
+        for k in keys:
+            xp.append(first[int(k.split(":")[1])])
+            yp.append(human[k])
     x = np.concatenate(x0 + [np.array(xp)])
     y = np.concatenate(y0 + [np.array(yp)])
     w = np.r_[np.ones(sum(len(a) for a in y0)), np.full(len(yp), 5.0)]
-    model = export_hgb(_fit(x, y, w), feature_names())
+    model = export_hgb(_fit(x, y, w), feature_names() + patch_feature_names())
+    model["patch"] = {"window_diameters": PATCH_WINDOW, "cells": PATCH_CELLS}
     model["trained_on"] = {
         "data": "CTX crater catalogue (Francis et al. 2020) and people's CTX labels on brain coral",
         "candidates": int(len(y)),
